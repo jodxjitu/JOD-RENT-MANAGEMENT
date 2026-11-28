@@ -143,6 +143,8 @@ function ensureSidebarDOM() {
   const currentPage = document.body.dataset.page || "dashboard";
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: "🏠", href: "index.html" },
+    { id: "rent", label: "Rent Section", icon: "💵", href: "rent.html" },
+    { id: "bills", label: "Electricity Bills", icon: "⚡", href: "bills.html" },
     { id: "add-tenant", label: "Add Room", icon: "➕", href: "add-tenant.html" },
     { id: "calendar", label: "Calendar", icon: "📅", href: "calendar.html" },
     { id: "history", label: "History", icon: "🕒", href: "history.html" },
@@ -185,7 +187,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.3</span>
+        <span>v1.4</span>
       </div>
     </aside>
   `;
@@ -384,6 +386,8 @@ const activePage = document.body.dataset.page;
   ensureSidebarDOM();
   await fetchUnitRate();
   if (activePage === "dashboard") initDashboard();
+  if (activePage === "rent") initRentSection();
+  if (activePage === "bills") initBillsSection();
   if (activePage === "add-tenant") initTenantForm();
   if (activePage === "tenant-detail") initTenantDetail();
   if (activePage === "history") initHistory();
@@ -514,6 +518,283 @@ function initDashboard() {
       btn.classList.add("active");
       activeFilter = btn.dataset.filter;
       renderCards();
+    });
+  });
+}
+
+/* ==========================================================================
+   7B. DEDICATED RENT SECTION CONTROLLER (rent.html)
+   ========================================================================== */
+function initRentSection() {
+  const listEl = document.getElementById("rentList");
+  const searchEl = document.getElementById("rentSearchInput");
+  let tenantsCache = [];
+  let rentFilter = "all";
+
+  onValue(ref(db, "jodRent/tenants"), (snapshot) => {
+    const raw = snapshot.val() || {};
+    tenantsCache = Object.values(raw).sort((a, b) =>
+      String(a.roomNo).localeCompare(String(b.roomNo), undefined, { numeric: true })
+    );
+    updateRentKPIs(tenantsCache);
+    renderRentCards();
+  });
+
+  function updateRentKPIs(list) {
+    let pendingRent = 0;
+    let collectedRent = 0;
+    let totalRent = 0;
+    let pendingRooms = 0;
+    let paidRooms = 0;
+
+    list.forEach((t) => {
+      const bill = computeBilling(t);
+      totalRent += bill.baseRent;
+      if (bill.rentPaid) {
+        collectedRent += bill.baseRent;
+        paidRooms++;
+      } else {
+        pendingRent += bill.baseRent;
+        pendingRooms++;
+      }
+    });
+
+    document.getElementById("rentPendingAmount").textContent = `₹${pendingRent.toLocaleString("en-IN")}`;
+    document.getElementById("rentPendingCount").textContent = `${pendingRooms} Room${pendingRooms === 1 ? "" : "s"} Due`;
+    document.getElementById("rentCollectedAmount").textContent = `₹${collectedRent.toLocaleString("en-IN")}`;
+    document.getElementById("rentPaidCount").textContent = `${paidRooms} Room${paidRooms === 1 ? "" : "s"} Paid`;
+    document.getElementById("rentTotalAmount").textContent = `₹${totalRent.toLocaleString("en-IN")}`;
+  }
+
+  function renderRentCards() {
+    const q = searchEl.value.toLowerCase().trim();
+    const filtered = tenantsCache.filter((t) => {
+      const { rentPaid } = getPaymentFlags(t);
+      const cycle = getTenantCycleInfo(t);
+      if (rentFilter === "pending" && rentPaid) return false;
+      if (rentFilter === "paid" && !rentPaid) return false;
+      if (!q) return true;
+      return (
+        String(t.roomNo).toLowerCase().includes(q) ||
+        String(t.name).toLowerCase().includes(q) ||
+        String(t.phone).includes(q) ||
+        cycle.rangeLabel.toLowerCase().includes(q)
+      );
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">No rent records match this filter.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((t, idx) => {
+        const { rentPaid } = getPaymentFlags(t);
+        const cycle = getTenantCycleInfo(t);
+        return `
+        <div class="tenant-card" style="animation-delay:${idx * 0.03}s">
+          <div>
+            <div class="card-header">
+              <div>
+                <span class="room-tag">Room ${t.roomNo}</span>
+                <div class="tenant-name">${t.name}</div>
+                <div class="tenant-sub">Phone: ${t.phone} • Cycle: ${cycle.rangeLabel}</div>
+              </div>
+              <span class="badge ${rentPaid ? "badge-paid" : "badge-pending"}">
+                ${rentPaid ? "Rent Paid" : "Rent Pending"}
+              </span>
+            </div>
+
+            ${cycle.statusBadge ? `<span class="badge ${cycle.isDueDateReached && !rentPaid ? "badge-pending" : "badge-alert"}">${cycle.statusBadge}</span>` : ""}
+
+            <div class="metrics-strip">
+              <div class="metric-item">
+                <span>Monthly Rent</span>
+                <strong style="color:var(--accent)">₹${Number(t.rent) || 0}</strong>
+              </div>
+              <div class="metric-item">
+                <span>Due Date</span>
+                <strong>${formatShortDate(cycle.cycleEndDate)}</strong>
+              </div>
+              <div class="metric-item">
+                <span>Rent Status</span>
+                <strong>${rentPaid ? "Paid" : "Pending"}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:14px;">
+            <button type="button" class="btn ${rentPaid ? "btn-outline" : "btn-success"}" data-toggle-rent="${t.id}">
+              ${rentPaid ? "Mark Pending" : "Mark Rent Paid"}
+            </button>
+            <a href="tenant-detail.html?id=${encodeURIComponent(t.id)}" class="btn btn-outline">Room Details</a>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-toggle-rent]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const tenantId = btn.dataset.toggleRent;
+        const target = tenantsCache.find((x) => x.id === tenantId);
+        if (!target) return;
+        const nextVal = !getPaymentFlags(target).rentPaid;
+        await update(ref(db, `jodRent/tenants/${tenantId}`), { rentPaid: nextVal });
+        await showAlertModal(
+          `Room ${target.roomNo} rent marked as ${nextVal ? "Paid" : "Pending"}.`,
+          "Rent Updated",
+          "success"
+        );
+      });
+    });
+  }
+
+  searchEl.addEventListener("input", renderRentCards);
+  document.querySelectorAll(".chip-btn[data-rent-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".chip-btn[data-rent-filter]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      rentFilter = btn.dataset.rentFilter;
+      renderRentCards();
+    });
+  });
+}
+
+/* ==========================================================================
+   7C. DEDICATED ELECTRICITY BILLS CONTROLLER (bills.html)
+   ========================================================================== */
+function initBillsSection() {
+  const listEl = document.getElementById("billsList");
+  const searchEl = document.getElementById("billSearchInput");
+  let tenantsCache = [];
+  let billFilter = "all";
+
+  document.getElementById("billRateLabel").textContent = `Rate: ₹${unitRate} / unit`;
+
+  onValue(ref(db, "jodRent/tenants"), (snapshot) => {
+    const raw = snapshot.val() || {};
+    tenantsCache = Object.values(raw).sort((a, b) =>
+      String(a.roomNo).localeCompare(String(b.roomNo), undefined, { numeric: true })
+    );
+    updateBillsKPIs(tenantsCache);
+    renderBillCards();
+  });
+
+  function updateBillsKPIs(list) {
+    let pendingBills = 0;
+    let collectedBills = 0;
+    let totalUnits = 0;
+    let pendingCount = 0;
+    let paidCount = 0;
+
+    list.forEach((t) => {
+      const bill = computeBilling(t);
+      totalUnits += bill.units;
+      if (bill.billPaid) {
+        collectedBills += bill.electricityCost;
+        paidCount++;
+      } else {
+        pendingBills += bill.electricityCost;
+        pendingCount++;
+      }
+    });
+
+    document.getElementById("billPendingAmount").textContent = `₹${pendingBills.toLocaleString("en-IN")}`;
+    document.getElementById("billPendingCount").textContent = `${pendingCount} Bill${pendingCount === 1 ? "" : "s"} Due`;
+    document.getElementById("billCollectedAmount").textContent = `₹${collectedBills.toLocaleString("en-IN")}`;
+    document.getElementById("billPaidCount").textContent = `${paidCount} Bill${paidCount === 1 ? "" : "s"} Paid`;
+    document.getElementById("billTotalUnits").textContent = `${totalUnits} U`;
+  }
+
+  function renderBillCards() {
+    const q = searchEl.value.toLowerCase().trim();
+    const filtered = tenantsCache.filter((t) => {
+      const { billPaid } = getPaymentFlags(t);
+      const cycle = getTenantCycleInfo(t);
+      if (billFilter === "pending" && billPaid) return false;
+      if (billFilter === "paid" && !billPaid) return false;
+      if (!q) return true;
+      return (
+        String(t.roomNo).toLowerCase().includes(q) ||
+        String(t.name).toLowerCase().includes(q) ||
+        String(t.lastReading || "").includes(q) ||
+        String(t.latestReading || "").includes(q) ||
+        cycle.rangeLabel.toLowerCase().includes(q)
+      );
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">No electricity bill records match this filter.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((t, idx) => {
+        const bill = computeBilling(t);
+        const cycle = getTenantCycleInfo(t);
+        return `
+        <div class="tenant-card" style="animation-delay:${idx * 0.03}s">
+          <div>
+            <div class="card-header">
+              <div>
+                <span class="room-tag">Room ${t.roomNo}</span>
+                <div class="tenant-name">${t.name}</div>
+                <div class="tenant-sub">Meter: ${Number(t.lastReading) || 0} → ${Number(t.latestReading) || 0} • ${cycle.rangeLabel}</div>
+              </div>
+              <span class="badge ${bill.billPaid ? "badge-paid" : "badge-pending"}">
+                ${bill.billPaid ? "E-Bill Paid" : "E-Bill Pending"}
+              </span>
+            </div>
+
+            <div class="metrics-strip">
+              <div class="metric-item">
+                <span>Units (${bill.units} U)</span>
+                <strong>@ ₹${unitRate}/U</strong>
+              </div>
+              <div class="metric-item">
+                <span>E-Bill Due</span>
+                <strong style="color:var(--accent)">₹${bill.electricityCost}</strong>
+              </div>
+              <div class="metric-item">
+                <span>E-Bill Status</span>
+                <strong>${bill.billPaid ? "Paid" : "Pending"}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:14px;">
+            <button type="button" class="btn ${bill.billPaid ? "btn-outline" : "btn-success"}" data-toggle-bill="${t.id}">
+              ${bill.billPaid ? "Mark Pending" : "Mark E-Bill Paid"}
+            </button>
+            <a href="add-tenant.html?edit=${encodeURIComponent(t.id)}" class="btn btn-outline">Update Reading</a>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-toggle-bill]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const tenantId = btn.dataset.toggleBill;
+        const target = tenantsCache.find((x) => x.id === tenantId);
+        if (!target) return;
+        const nextVal = !getPaymentFlags(target).billPaid;
+        await update(ref(db, `jodRent/tenants/${tenantId}`), { billPaid: nextVal });
+        await showAlertModal(
+          `Room ${target.roomNo} electricity bill marked as ${nextVal ? "Paid" : "Pending"}.`,
+          "E-Bill Updated",
+          "success"
+        );
+      });
+    });
+  }
+
+  searchEl.addEventListener("input", renderBillCards);
+  document.querySelectorAll(".chip-btn[data-bill-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".chip-btn[data-bill-filter]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      billFilter = btn.dataset.billFilter;
+      renderBillCards();
     });
   });
 }
