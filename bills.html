@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Electricity Bills - JOD RENT MANAGEMENT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page="bills">
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="brand">
+      <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
+      <div class="brand-logo">JR</div>
+      <div>
+        <h1 class="brand-title">ELECTRICITY BILLS</h1>
+        <span class="brand-sub">Meter Readings & E-Bill Ledger</span>
+      </div>
+    </div>
+    <a href="index.html" class="chip-btn">Dashboard</a>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid animate-in">
+      <div class="kpi-card">
+        <div class="kpi-label">E-Bill Pending</div>
+        <div class="kpi-value" id="billPendingAmount" style="color:var(--danger);">₹0</div>
+        <div class="kpi-sub" id="billPendingCount">0 Bills Due</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">E-Bill Collected</div>
+        <div class="kpi-value" id="billCollectedAmount" style="color:var(--success);">₹0</div>
+        <div class="kpi-sub" id="billPaidCount">0 Bills Paid</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Power Units</div>
+        <div class="kpi-value" id="billTotalUnits" style="color:var(--accent);">0 U</div>
+        <div class="kpi-sub" id="billRateLabel">Rate: ₹8 / unit</div>
+      </div>
+    </section>
+
+    <section class="controls-bar animate-in" style="animation-delay:0.06s">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="billSearchInput" class="search-input" placeholder="Search E-Bills by Room No, Tenant Name, or Reading..." />
+      </div>
+
+      <div class="filter-row">
+        <button class="chip-btn active" data-bill-filter="all">All Meters</button>
+        <button class="chip-btn" data-bill-filter="pending">E-Bill Pending</button>
+        <button class="chip-btn" data-bill-filter="paid">E-Bill Paid</button>
+      </div>
+    </section>
+
+    <section class="rooms-grid" id="billsList">
+      <div class="empty-state">Loading electricity meter records...</div>
+    </section>
+  </main>
+
+  <script type="module" src="firebase-app.js"></script>
+</body>
+</html>
