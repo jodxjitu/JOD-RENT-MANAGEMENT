@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Billing Calendar - JOD RENT MANAGEMENT</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .cal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .cal-month-label {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text-main);
+      text-align: center;
+    }
+    .cal-nav-btn {
+      width: auto;
+      padding: 9px 14px;
+      font-size: 0.82rem;
+    }
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-day-btn {
+      min-height: 56px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(10, 10, 18, 0.78);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 6px 4px;
+      transition: transform 0.16s ease, border-color 0.2s, background 0.2s;
+    }
+    .cal-day-btn:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      transform: translateY(-1px);
+    }
+    .cal-day-btn:disabled {
+      opacity: 0.22;
+      cursor: default;
+    }
+    .cal-day-btn.is-today {
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(192, 132, 252, 0.25);
+    }
+    .cal-day-btn.has-rooms {
+      background: rgba(147, 51, 234, 0.18);
+      border-color: rgba(192, 132, 252, 0.45);
+    }
+    .cal-day-btn.is-selected {
+      background: linear-gradient(135deg, var(--primary), #7e22ce);
+      border-color: #ffffff;
+      color: #ffffff;
+    }
+    .cal-day-num {
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+    .cal-room-dots {
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--accent);
+    }
+    .cal-day-btn.is-selected .cal-room-dots {
+      background: rgba(0, 0, 0, 0.28);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body data-page="calendar">
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="brand">
+      <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
+      <div class="brand-logo">JR</div>
+      <div>
+        <h1 class="brand-title">BILLING CALENDAR</h1>
+        <span class="brand-sub">Monthly Cycle Dates & Schedules</span>
+      </div>
+    </div>
+    <a href="index.html" class="chip-btn">Dashboard</a>
+  </header>
+
+  <main class="container">
+    <section class="glass-panel animate-in">
+      <div class="cal-toolbar">
+        <button type="button" id="prevMonthBtn" class="btn btn-outline cal-nav-btn">← Prev</button>
+        <div id="calendarMonthTitle" class="cal-month-label">November 2026</div>
+        <button type="button" id="nextMonthBtn" class="btn btn-outline cal-nav-btn">Next →</button>
+      </div>
+
+      <div class="cal-weekdays">
+        <div>Sun</div>
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thu</div>
+        <div>Fri</div>
+        <div>Sat</div>
+      </div>
+
+      <div class="cal-grid" id="calendarGrid"></div>
+    </section>
+
+    <section class="glass-panel animate-in" style="animation-delay:0.08s">
+      <div class="section-title" id="selectedDayTitle">Selected Date Rooms</div>
+      <div id="selectedDayRooms">
+        <div class="empty-state" style="padding:20px 8px;">Select a date on the calendar to view rooms scheduled on that day.</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="firebase-app.js"></script>
+</body>
+</html>
