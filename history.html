@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Billing History - JOD RENT MANAGEMENT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page="history">
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="brand">
+      <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
+      <div class="brand-logo">JR</div>
+      <div>
+        <h1 class="brand-title">BILLING HISTORY</h1>
+        <span class="brand-sub">Archived Monthly Records</span>
+      </div>
+    </div>
+    <a href="index.html" class="chip-btn">Dashboard</a>
+  </header>
+
+  <main class="container">
+    <section class="controls-bar animate-in">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="historySearchInput" class="search-input" placeholder="Search history by Room No, Tenant Name, or Cycle Date..." />
+      </div>
+
+      <div class="filter-row">
+        <button class="chip-btn active" data-history-filter="all">All Cycles</button>
+        <button class="chip-btn" data-history-filter="settled">Fully Paid</button>
+        <button class="chip-btn" data-history-filter="unsettled">Had Pending Dues</button>
+      </div>
+    </section>
+
+    <section class="rooms-grid" id="historyList">
+      <div class="empty-state">Loading archived billing history...</div>
+    </section>
+  </main>
+
+  <script type="module" src="firebase-app.js"></script>
+</body>
+</html>
