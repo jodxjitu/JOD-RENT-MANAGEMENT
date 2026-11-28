@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JOD RENT MANAGEMENT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page="dashboard">
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="brand">
+      <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
+      <div class="brand-logo">JR</div>
+      <div>
+        <h1 class="brand-title">JOD RENT MANAGEMENT</h1>
+        <span class="brand-sub">Smart Tenant & Meter Ledger</span>
+      </div>
+    </div>
+    <span class="status-pill"><span class="pulse-dot"></span>Live Sync</span>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid animate-in">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Rooms</div>
+        <div class="kpi-value" id="kpiTotalRooms">0</div>
+        <div class="kpi-sub" id="kpiRoomStatus">0 Pending • 0 Paid</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Pending</div>
+        <div class="kpi-value" id="kpiPendingAmount" style="color:var(--danger);">₹0</div>
+        <div class="kpi-sub">Rent + Electricity</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Collected</div>
+        <div class="kpi-value" id="kpiCollectedAmount" style="color:var(--success);">₹0</div>
+        <div class="kpi-sub">Current Cycle</div>
+      </div>
+    </section>
+
+    <section class="controls-bar animate-in" style="animation-delay:0.06s">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search by Room No, Tenant Name, or Phone..." />
+      </div>
+
+      <div class="filter-row">
+        <button class="chip-btn active" data-filter="all">All Rooms</button>
+        <button class="chip-btn" data-filter="pending">Pending Rent</button>
+        <button class="chip-btn" data-filter="paid">Paid Rent</button>
+      </div>
+    </section>
+
+    <section class="rooms-grid" id="roomsGrid">
+      <div class="empty-state">Connecting to Firebase Realtime Database...</div>
+    </section>
+  </main>
+
+  <script type="module" src="firebase-app.js"></script>
+</body>
+</html>

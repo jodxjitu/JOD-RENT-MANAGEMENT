@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Settings - JOD RENT MANAGEMENT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page="settings">
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="brand">
+      <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
+      <div class="brand-logo">JR</div>
+      <div>
+        <h1 class="brand-title">System Settings</h1>
+        <span class="brand-sub">JOD RENT MANAGEMENT</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="glass-panel animate-in">
+      <div class="section-title">Electricity Tariff Configuration</div>
+      <div class="form-group">
+        <label for="unitRateInput">Electricity Rate per Unit (₹ / kWh)</label>
+        <input type="number" id="unitRateInput" class="form-input" value="8" step="0.5" />
+      </div>
+      <button id="saveRateBtn" class="btn btn-primary">Update Electricity Rate</button>
+    </section>
+
+    <section class="glass-panel animate-in" style="animation-delay:0.08s">
+      <div class="section-title">Database Backup</div>
+      <p class="tenant-sub" style="margin-bottom:14px;">
+        Export a complete JSON snapshot of all rooms, meter readings, and Aadhaar documents from Firebase.
+      </p>
+      <button id="exportJsonBtn" class="btn btn-outline">Download JSON Backup</button>
+    </section>
+  </main>
+
+  <script type="module" src="firebase-app.js"></script>
+</body>
+</html>

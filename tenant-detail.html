@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Room Details - JOD RENT MANAGEMENT</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page="tenant-detail">
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="brand">
+      <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
+      <div class="brand-logo">JR</div>
+      <div>
+        <h1 class="brand-title">Room Details</h1>
+        <span class="brand-sub">JOD RENT MANAGEMENT</span>
+      </div>
+    </div>
+    <a href="index.html" class="chip-btn">Back</a>
+  </header>
+
+  <main class="container" id="detailWrapper">
+    <div class="empty-state">Loading tenant record...</div>
+  </main>
+
+  <script type="module" src="firebase-app.js"></script>
+</body>
+</html>
