@@ -26,7 +26,7 @@
 
   <main class="container">
     <form id="tenantForm" class="glass-panel animate-in">
-      <div class="section-title">Room & Tenant Information</div>
+      <div class="section-title">Room & Billing Period</div>
 
       <div class="form-grid">
         <div class="form-group">
@@ -34,9 +34,14 @@
           <input type="text" id="roomNo" class="form-input" placeholder="e.g. 101" required />
         </div>
         <div class="form-group">
-          <label for="cycleDate">Monthly Cycle Date (1 - 31) *</label>
-          <input type="number" id="cycleDate" class="form-input" min="1" max="31" value="1" required />
+          <label for="cycleStartDate">Cycle Start Date *</label>
+          <input type="date" id="cycleStartDate" class="form-input" required />
         </div>
+      </div>
+
+      <div class="glass-panel" style="padding:11px 14px;background:rgba(99,102,241,0.1);margin-bottom:14px;">
+        <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;">Next Month Due / End Date</div>
+        <div id="cycleEndDatePreview" style="font-size:0.86rem;font-weight:700;color:var(--accent);margin-top:2px;">Due / End Date: —</div>
       </div>
 
       <div class="form-group">
