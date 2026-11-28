@@ -9,7 +9,8 @@ import {
   get,
   onValue,
   update,
-  remove
+  remove,
+  push
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
@@ -54,7 +55,7 @@ function ensureModalDOM() {
 function showPopup({
   title = "JOD RENT MANAGEMENT",
   message = "",
-  variant = "info", // "info" | "success" | "danger"
+  variant = "info",
   confirmText = "OK",
   cancelText = null
 }) {
@@ -143,6 +144,8 @@ function ensureSidebarDOM() {
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: "🏠", href: "index.html" },
     { id: "add-tenant", label: "Add Room", icon: "➕", href: "add-tenant.html" },
+    { id: "calendar", label: "Calendar", icon: "📅", href: "calendar.html" },
+    { id: "history", label: "History", icon: "🕒", href: "history.html" },
     { id: "settings", label: "Settings", icon: "⚙️", href: "settings.html" }
   ];
 
@@ -182,7 +185,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.1</span>
+        <span>v1.2</span>
       </div>
     </aside>
   `;
@@ -307,6 +310,8 @@ const activePage = document.body.dataset.page;
   if (activePage === "dashboard") initDashboard();
   if (activePage === "add-tenant") initTenantForm();
   if (activePage === "tenant-detail") initTenantDetail();
+  if (activePage === "history") initHistory();
+  if (activePage === "calendar") initCalendar();
   if (activePage === "settings") initSettings();
 })();
 
@@ -627,7 +632,7 @@ function initTenantDetail() {
         </div>
 
         <button id="rolloverCycleBtn" class="btn btn-outline" style="margin-top:10px;">
-          Start Next Month (Reset Rent & E-Bill)
+          Start Next Month (Save to History & Reset)
         </button>
       </div>
 
@@ -688,19 +693,41 @@ function initTenantDetail() {
     document.getElementById("rolloverCycleBtn").onclick = async () => {
       const current = latestTenantData;
       const confirmed = await showConfirmModal(
-        "Latest Reading will become Last Reading, and both Rent and E-Bill statuses will reset to Pending.",
+        "Current month's readings, rent, and payment status will be archived in History. Latest Reading will become Last Reading and both Rent & E-Bill will reset to Pending.",
         "Start Next Billing Cycle?",
         "info",
-        "Start Cycle"
+        "Archive & Start"
       );
       if (!confirmed) return;
 
+      const bill = computeBilling(current);
+      const historyEntry = {
+        tenantId: current.id,
+        roomNo: current.roomNo,
+        name: current.name,
+        phone: current.phone,
+        cycleDate: Number(current.cycleDate) || 1,
+        lastReading: Number(current.lastReading) || 0,
+        latestReading: Number(current.latestReading) || 0,
+        units: bill.units,
+        unitRate,
+        rent: bill.baseRent,
+        electricityCost: bill.electricityCost,
+        totalPayable: bill.totalPayable,
+        rentPaid: bill.rentPaid,
+        billPaid: bill.billPaid,
+        archivedAt: Date.now()
+      };
+
+      await push(ref(db, "jodRent/history"), historyEntry);
       await update(ref(db, `jodRent/tenants/${id}`), {
         lastReading: Number(current.latestReading) || 0,
         rentPaid: false,
-        billPaid: false
+        billPaid: false,
+        updatedAt: Date.now()
       });
-      await showAlertModal("Billing cycle rolled over for the new month.", "Cycle Updated", "success");
+
+      await showAlertModal("Previous month saved to History and next cycle started.", "Cycle Archived", "success");
     };
 
     document.getElementById("toggleAadhaarBtn").onclick = () => {
@@ -738,7 +765,258 @@ function initTenantDetail() {
 }
 
 /* ==========================================================================
-   9. SETTINGS & BACKUP CONTROLLER (settings.html)
+   9. BILLING HISTORY CONTROLLER (history.html)
+   ========================================================================== */
+function initHistory() {
+  const listEl = document.getElementById("historyList");
+  const searchEl = document.getElementById("historySearchInput");
+  let historyRecords = [];
+  let activeFilter = "all";
+
+  onValue(ref(db, "jodRent/history"), (snapshot) => {
+    const raw = snapshot.val() || {};
+    historyRecords = Object.entries(raw)
+      .map(([key, val]) => ({ historyId: key, ...val }))
+      .sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
+    renderHistory();
+  });
+
+  function renderHistory() {
+    const q = searchEl.value.toLowerCase().trim();
+    const filtered = historyRecords.filter((item) => {
+      const settled = !!(item.rentPaid && item.billPaid);
+      if (activeFilter === "settled" && !settled) return false;
+      if (activeFilter === "unsettled" && settled) return false;
+      if (!q) return true;
+      return (
+        String(item.roomNo || "").toLowerCase().includes(q) ||
+        String(item.name || "").toLowerCase().includes(q) ||
+        String(item.cycleDate || "").includes(q)
+      );
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">No archived billing history found yet. Use <strong>Start Next Month</strong> on a room page to archive a cycle.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((item, idx) => {
+        const settled = !!(item.rentPaid && item.billPaid);
+        const dateLabel = item.archivedAt
+          ? new Date(item.archivedAt).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric"
+            })
+          : "Archived";
+
+        return `
+        <div class="tenant-card" style="animation-delay:${idx * 0.03}s">
+          <div>
+            <div class="card-header">
+              <div>
+                <span class="room-tag">Room ${item.roomNo}</span>
+                <div class="tenant-name">${item.name}</div>
+                <div class="tenant-sub">Archived: ${dateLabel} • Cycle Day: ${item.cycleDate || 1}</div>
+              </div>
+              <span class="badge ${settled ? "badge-paid" : "badge-pending"}">
+                ${settled ? "All Paid" : "Unsettled"}
+              </span>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+              <span class="badge ${item.rentPaid ? "badge-paid" : "badge-pending"}">
+                Rent: ${item.rentPaid ? "Paid" : "Pending"}
+              </span>
+              <span class="badge ${item.billPaid ? "badge-paid" : "badge-pending"}">
+                E-Bill: ${item.billPaid ? "Paid" : "Pending"}
+              </span>
+            </div>
+          </div>
+
+          <div class="metrics-strip">
+            <div class="metric-item">
+              <span>Readings</span>
+              <strong>${item.lastReading} → ${item.latestReading}</strong>
+            </div>
+            <div class="metric-item">
+              <span>Units / E-Bill</span>
+              <strong>${item.units} U (₹${item.electricityCost})</strong>
+            </div>
+            <div class="metric-item">
+              <span>Rent / Total</span>
+              <strong style="color:var(--accent)">₹${item.rent} / ₹${item.totalPayable}</strong>
+            </div>
+          </div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  searchEl.addEventListener("input", renderHistory);
+  document.querySelectorAll(".chip-btn[data-history-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".chip-btn[data-history-filter]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFilter = btn.dataset.historyFilter;
+      renderHistory();
+    });
+  });
+}
+
+/* ==========================================================================
+   10. BILLING CYCLE CALENDAR CONTROLLER (calendar.html)
+   ========================================================================== */
+function initCalendar() {
+  const monthTitleEl = document.getElementById("calendarMonthTitle");
+  const gridEl = document.getElementById("calendarGrid");
+  const selectedTitleEl = document.getElementById("selectedDayTitle");
+  const selectedRoomsEl = document.getElementById("selectedDayRooms");
+
+  const now = new Date();
+  let viewYear = now.getFullYear();
+  let viewMonth = now.getMonth(); // 0-indexed
+  let selectedDay = now.getDate();
+  let tenantsCache = [];
+
+  onValue(ref(db, "jodRent/tenants"), (snapshot) => {
+    const raw = snapshot.val() || {};
+    tenantsCache = Object.values(raw).sort((a, b) =>
+      String(a.roomNo).localeCompare(String(b.roomNo), undefined, { numeric: true })
+    );
+    renderCalendar();
+    renderSelectedDayRooms();
+  });
+
+  function renderCalendar() {
+    const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
+    const lastDayOfMonth = new Date(viewYear, viewMonth + 1, 0);
+    const totalDays = lastDayOfMonth.getDate();
+    const startWeekday = firstDayOfMonth.getDay(); // 0 (Sun) - 6 (Sat)
+
+    if (selectedDay > totalDays) {
+      selectedDay = totalDays;
+    }
+
+    monthTitleEl.textContent = firstDayOfMonth.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric"
+    });
+
+    const cells = [];
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push(`<button type="button" class="cal-day-btn" disabled></button>`);
+    }
+
+    for (let day = 1; day <= totalDays; day++) {
+      const matchingRooms = tenantsCache.filter((t) => Number(t.cycleDate) === day);
+      const isToday =
+        day === now.getDate() &&
+        viewMonth === now.getMonth() &&
+        viewYear === now.getFullYear();
+      const isSelected = day === selectedDay;
+
+      cells.push(`
+        <button
+          type="button"
+          class="cal-day-btn ${matchingRooms.length > 0 ? "has-rooms" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}"
+          data-cal-day="${day}"
+        >
+          <span class="cal-day-num">${day}</span>
+          ${
+            matchingRooms.length > 0
+              ? `<span class="cal-room-dots">${matchingRooms.length} Rm</span>`
+              : ""
+          }
+        </button>
+      `);
+    }
+
+    gridEl.innerHTML = cells.join("");
+
+    gridEl.querySelectorAll("[data-cal-day]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedDay = Number(btn.dataset.calDay);
+        renderCalendar();
+        renderSelectedDayRooms();
+      });
+    });
+  }
+
+  function renderSelectedDayRooms() {
+    const labelDate = new Date(viewYear, viewMonth, selectedDay).toLocaleDateString("en-US", {
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+    selectedTitleEl.textContent = `Cycle Day ${selectedDay} (${labelDate})`;
+
+    const dayRooms = tenantsCache.filter((t) => Number(t.cycleDate) === selectedDay);
+
+    if (dayRooms.length === 0) {
+      selectedRoomsEl.innerHTML = `<div class="empty-state" style="padding:20px 8px;">No rooms have their billing cycle set to Day ${selectedDay}.</div>`;
+      return;
+    }
+
+    selectedRoomsEl.innerHTML = `<div class="rooms-grid">${dayRooms
+      .map((t) => {
+        const bill = computeBilling(t);
+        return `
+        <a href="tenant-detail.html?id=${encodeURIComponent(t.id)}" class="tenant-card">
+          <div>
+            <div class="card-header">
+              <div>
+                <span class="room-tag">Room ${t.roomNo}</span>
+                <div class="tenant-name">${t.name}</div>
+                <div class="tenant-sub">Phone: ${t.phone}</div>
+              </div>
+              <span class="badge ${bill.allSettled ? "badge-paid" : "badge-pending"}">
+                ${bill.allSettled ? "All Paid" : "Due"}
+              </span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+              <span class="badge ${bill.rentPaid ? "badge-paid" : "badge-pending"}">
+                Rent: ${bill.rentPaid ? "Paid" : "Pending"}
+              </span>
+              <span class="badge ${bill.billPaid ? "badge-paid" : "badge-pending"}">
+                E-Bill: ${bill.billPaid ? "Paid" : "Pending"}
+              </span>
+            </div>
+          </div>
+          <div class="metrics-strip">
+            <div class="metric-item"><span>Rent</span><strong>₹${bill.baseRent}</strong></div>
+            <div class="metric-item"><span>E-Bill</span><strong>₹${bill.electricityCost}</strong></div>
+            <div class="metric-item"><span>Total</span><strong style="color:var(--accent)">₹${bill.totalPayable}</strong></div>
+          </div>
+        </a>`;
+      })
+      .join("")}</div>`;
+  }
+
+  document.getElementById("prevMonthBtn").addEventListener("click", () => {
+    viewMonth--;
+    if (viewMonth < 0) {
+      viewMonth = 11;
+      viewYear--;
+    }
+    renderCalendar();
+    renderSelectedDayRooms();
+  });
+
+  document.getElementById("nextMonthBtn").addEventListener("click", () => {
+    viewMonth++;
+    if (viewMonth > 11) {
+      viewMonth = 0;
+      viewYear++;
+    }
+    renderCalendar();
+    renderSelectedDayRooms();
+  });
+}
+
+/* ==========================================================================
+   11. SETTINGS & BACKUP CONTROLLER (settings.html)
    ========================================================================== */
 function initSettings() {
   const rateInput = document.getElementById("unitRateInput");
