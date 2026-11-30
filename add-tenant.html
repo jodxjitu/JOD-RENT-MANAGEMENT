@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Add Tenant - JOD RENT MANAGEMENT</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-page="add-tenant">
@@ -15,7 +17,7 @@
   <header class="app-header">
     <div class="brand">
       <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
-      <div class="brand-logo">JR</div>
+      <div class="brand-logo"><img src="logo.png" alt="JOD RENT Logo" /></div>
       <div>
         <h1 class="brand-title" id="headerTitle">Register New Tenant</h1>
         <span class="brand-sub">JOD RENT MANAGEMENT</span>
@@ -55,15 +57,15 @@
           <input type="tel" id="phone" class="form-input" placeholder="10-digit mobile number" required />
         </div>
         <div class="form-group">
-          <label for="aadhaarNo">Aadhaar Number</label>
-          <input type="text" id="aadhaarNo" class="form-input" placeholder="12-digit Aadhaar number" />
+          <label for="aadhaarNo">ID Number</label>
+          <input type="text" id="aadhaarNo" class="form-input" placeholder="Enter ID number" />
         </div>
       </div>
 
       <div class="form-group">
-        <label for="aadhaarPhoto">Aadhaar Card Photo (Auto-Compressed)</label>
+        <label for="aadhaarPhoto">Document Photo (Auto-Compressed)</label>
         <input type="file" id="aadhaarPhoto" accept="image/*" class="form-input" />
-        <img id="aadhaarPreview" class="aadhaar-preview" alt="Aadhaar Card Preview" />
+        <img id="aadhaarPreview" class="aadhaar-preview" alt="Document Preview" />
       </div>
 
       <div class="section-title" style="margin-top:20px;">Electricity Meter & Rent</div>
