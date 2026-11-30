@@ -1320,7 +1320,6 @@ function initTenantDetail() {
       const totalPayable = baseRent + electricityCost;
       const { rentPaid, billPaid } = getPaymentFlags(current);
 
-      // CRITICAL FIX: Archive under cycleEndDate's month/date (e.g., Dec 22) instead of archive execution timestamp
       const archiveDateObj = parseIsoDate(activeCycle.cycleEndDate) || new Date();
       const archivedAtTimestamp = archiveDateObj.getTime();
 
@@ -1346,6 +1345,7 @@ function initTenantDetail() {
       };
 
       await push(ref(db, "jodRent/history"), historyEntry);
+      
       await update(ref(db, `jodRent/tenants/${id}`), {
         cycleStartDate: nextStartIso,
         cycleEndDate: nextEndIso,
