@@ -187,7 +187,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.7</span>
+        <span>v1.8</span>
       </div>
     </aside>
   `;
@@ -215,9 +215,9 @@ function ensureSidebarDOM() {
 }
 
 /* ==========================================================================
-   4. DATE CYCLE ENGINE
+   4. DATE CYCLE & BILLING ENGINE
       - Rent due at MONTH START (cycleStartDate)
-      - Electricity Bill due at MONTH END (cycleEndDate)
+      - Electricity Bill due ONLY when MONTH ENDS (cycleEndDate reached)
    ========================================================================== */
 function toIsoDate(dateObj) {
   const y = dateObj.getFullYear();
@@ -276,10 +276,8 @@ function getTenantCycleInfo(tenant) {
   const daysFromStart = startDt && todayDt ? Math.round((todayDt - startDt) / msPerDay) : 0;
   const daysToEnd = endDt && todayDt ? Math.round((endDt - todayDt) / msPerDay) : 0;
 
-  // Rent is due at month START (today >= cycleStartDate)
   const isRentDueDateReached = daysFromStart >= 0;
-  // Electricity Bill is due at month END (today >= cycleEndDate)
-  const isBillDueDateReached = daysToEnd <= 0;
+  const isBillDueDateReached = daysToEnd <= 0; // E-Bill is only due when month/cycle ends
 
   const rangeLabel = `${formatShortDate(startIso)} → ${formatShortDate(endIso)}`;
 
@@ -289,10 +287,10 @@ function getTenantCycleInfo(tenant) {
   } else if (isBillDueDateReached) {
     statusBadge =
       daysToEnd === 0
-        ? `Month Ended Today • E-Bill Due (${formatShortDate(endIso)})`
-        : `Cycle Ended ${Math.abs(daysToEnd)}d Ago • E-Bill Due`;
+        ? `Month Completed Today • E-Bill Generated (${formatShortDate(endIso)})`
+        : `Month Completed • E-Bill Due`;
   } else {
-    statusBadge = `Rent Due (${formatShortDate(startIso)}) • E-Bill Due ${formatShortDate(endIso)}`;
+    statusBadge = `Active Cycle • E-Bill Generates on ${formatShortDate(endIso)}`;
   }
 
   return {
@@ -308,9 +306,6 @@ function getTenantCycleInfo(tenant) {
   };
 }
 
-/* ==========================================================================
-   5. CORE UTILITIES (BILLING, PAYMENT STATUS, IMAGE COMPRESSION)
-   ========================================================================== */
 let unitRate = 8;
 
 function getPaymentFlags(tenant) {
@@ -323,17 +318,18 @@ function computeBilling(tenant) {
   const last = Number(tenant.lastReading) || 0;
   const latest = Number(tenant.latestReading) || 0;
   const units = Math.max(0, latest - last);
-  const electricityCost = units * unitRate;
   const baseRent = Number(tenant.rent) || 0;
-  const totalPayable = baseRent + electricityCost;
 
-  const { rentPaid, billPaid } = getPaymentFlags(tenant);
   const cycle = getTenantCycleInfo(tenant);
+  const { rentPaid, billPaid } = getPaymentFlags(tenant);
 
-  // Rent due from cycleStartDate; E-Bill due from cycleEndDate
+  // Rent is due from cycleStartDate.
+  // Electricity bill is 0 until cycleEndDate (month completion) is reached.
   const isRentDueNow = cycle.isRentDueDateReached && !rentPaid;
-  const isBillDueNow = cycle.isBillDueDateReached && !billPaid;
-  const hasAnyDueNow = isRentDueNow || isBillDueNow;
+  const electricityCost = cycle.isBillDueDateReached ? units * unitRate : 0;
+  const isBillDueNow = cycle.isBillDueDateReached && !billPaid && electricityCost > 0;
+  
+  const totalPayable = baseRent + electricityCost;
 
   const dueRentAmount = isRentDueNow ? baseRent : 0;
   const dueBillAmount = isBillDueNow ? electricityCost : 0;
@@ -343,7 +339,8 @@ function computeBilling(tenant) {
 
   const totalPendingAmount = dueRentAmount + dueBillAmount;
   const totalCollectedAmount = collectedRentAmount + collectedBillAmount;
-  const allSettled = rentPaid && billPaid;
+  const allSettled = rentPaid && (billPaid || electricityCost === 0);
+  const hasAnyDueNow = isRentDueNow || isBillDueNow;
 
   return {
     units,
@@ -416,7 +413,7 @@ const activePage = document.body.dataset.page;
 })();
 
 /* ==========================================================================
-   7. DASHBOARD CONTROLLER (index.html)
+   7. DASHBOARD CONTROLLER (index.html) - COMBINED DATA VIEW
    ========================================================================== */
 function initDashboard() {
   const gridEl = document.getElementById("roomsGrid");
@@ -501,11 +498,11 @@ function initDashboard() {
           ? "Rent: Due"
           : `Rent: Starts ${formatShortDate(cycle.cycleStartDate)}`;
 
-        const billStatusLabel = billPaid
+        const billStatusLabel = !cycle.isBillDueDateReached
+          ? "E-Bill: Running (Month Not Complete)"
+          : billPaid
           ? "E-Bill: Paid"
-          : isBillDueNow
-          ? "E-Bill: Due"
-          : `E-Bill: Due ${formatShortDate(cycle.cycleEndDate)}`;
+          : "E-Bill: Due";
 
         return `
         <a href="tenant-detail.html?id=${encodeURIComponent(t.id)}" class="tenant-card" style="animation-delay:${index * 0.04}s">
@@ -525,7 +522,7 @@ function initDashboard() {
               <span class="badge ${rentPaid ? "badge-paid" : isRentDueNow ? "badge-pending" : "badge-alert"}">
                 ${rentStatusLabel}
               </span>
-              <span class="badge ${billPaid ? "badge-paid" : isBillDueNow ? "badge-pending" : "badge-alert"}">
+              <span class="badge ${!cycle.isBillDueDateReached ? "badge-alert" : billPaid ? "badge-paid" : "badge-pending"}">
                 ${billStatusLabel}
               </span>
             </div>
@@ -540,7 +537,7 @@ function initDashboard() {
             </div>
             <div class="metric-item">
               <span>E-Bill (${units} U)</span>
-              <strong>₹${electricityCost}</strong>
+              <strong>${cycle.isBillDueDateReached ? `₹${electricityCost}` : "Pending Month End"}</strong>
             </div>
             <div class="metric-item">
               <span>Total Bill</span>
@@ -564,7 +561,7 @@ function initDashboard() {
 }
 
 /* ==========================================================================
-   7B. DEDICATED RENT SECTION CONTROLLER (rent.html - DUE AT MONTH START)
+   7B. DEDICATED RENT SECTION CONTROLLER (rent.html)
    ========================================================================== */
 function initRentSection() {
   const listEl = document.getElementById("rentList");
@@ -709,7 +706,7 @@ function initRentSection() {
 }
 
 /* ==========================================================================
-   7C. DEDICATED ELECTRICITY BILLS CONTROLLER (bills.html - DUE AT MONTH END)
+   7C. DEDICATED ELECTRICITY BILLS CONTROLLER (bills.html)
    ========================================================================== */
 function initBillsSection() {
   const listEl = document.getElementById("billsList");
@@ -780,16 +777,16 @@ function initBillsSection() {
       .map((t, idx) => {
         const bill = computeBilling(t);
         const cycle = getTenantCycleInfo(t);
-        const badgeClass = bill.billPaid
+        const badgeClass = !cycle.isBillDueDateReached
+          ? "badge-alert"
+          : bill.billPaid
           ? "badge-paid"
-          : bill.isBillDueNow
-          ? "badge-pending"
-          : "badge-alert";
-        const badgeText = bill.billPaid
+          : "badge-pending";
+        const badgeText = !cycle.isBillDueDateReached
+          ? "Month Running (Not Due)"
+          : bill.billPaid
           ? "E-Bill Paid"
-          : bill.isBillDueNow
-          ? "E-Bill Due"
-          : `Due ${formatShortDate(cycle.cycleEndDate)}`;
+          : "E-Bill Due";
 
         return `
         <div class="tenant-card" style="animation-delay:${idx * 0.03}s">
@@ -810,20 +807,20 @@ function initBillsSection() {
               </div>
               <div class="metric-item">
                 <span>E-Bill Amount</span>
-                <strong style="color:var(--accent)">₹${bill.electricityCost}</strong>
+                <strong style="color:var(--accent)">${cycle.isBillDueDateReached ? `₹${bill.electricityCost}` : "Pending Month End"}</strong>
               </div>
               <div class="metric-item">
-                <span>E-Bill Due Date</span>
+                <span>Generation Date</span>
                 <strong>${formatShortDate(cycle.cycleEndDate)}</strong>
               </div>
             </div>
           </div>
 
           <div class="btn-row" style="margin-top:14px;">
-            <button type="button" class="btn ${bill.billPaid ? "btn-outline" : "btn-success"}" data-toggle-bill="${t.id}">
-              ${bill.billPaid ? "Mark Pending" : "Mark E-Bill Paid"}
+            <button type="button" class="btn ${!cycle.isBillDueDateReached ? "btn-outline" : bill.billPaid ? "btn-outline" : "btn-success"}" data-toggle-bill="${t.id}" ${!cycle.isBillDueDateReached ? "disabled style='opacity:0.5;'" : ""}>
+              ${!cycle.isBillDueDateReached ? "Month Running" : bill.billPaid ? "Mark Pending" : "Mark E-Bill Paid"}
             </button>
-            <a href="add-tenant.html?edit=${encodeURIComponent(t.id)}" class="btn btn-outline">Update Reading</a>
+            <a href="add-tenant.html?edit-bill=${encodeURIComponent(t.id)}" class="btn btn-outline">Edit E-Bill / Meter</a>
           </div>
         </div>`;
       })
@@ -857,18 +854,46 @@ function initBillsSection() {
 }
 
 /* ==========================================================================
-   8. ADD / EDIT TENANT CONTROLLER (add-tenant.html)
+   8. ADD / EDIT TENANT CONTROLLER (add-tenant.html) - SEPARATED EDIT MENUS
    ========================================================================== */
 async function initTenantForm() {
   const params = new URLSearchParams(window.location.search);
-  const editId = params.get("edit");
+  const editTenantId = params.get("edit");
+  const editRentId = params.get("edit-rent");
+  const editBillId = params.get("edit-bill");
+  const activeEditId = editTenantId || editRentId || editBillId;
+
   const form = document.getElementById("tenantForm");
   const photoInput = document.getElementById("aadhaarPhoto");
   const previewImg = document.getElementById("aadhaarPreview");
   const liveCalcEl = document.getElementById("liveBillPreview");
   const startDateInput = document.getElementById("cycleStartDate");
   const endDatePreviewEl = document.getElementById("cycleEndDatePreview");
+  
+  const sectionGeneral = document.getElementById("sectionGeneral");
+  const sectionRentOnly = document.getElementById("sectionRentOnly");
+  const sectionBillOnly = document.getElementById("sectionBillOnly");
+  const formTitleEl = document.getElementById("headerTitle");
+  
   let docPhotoData = "";
+
+  // Hide/Show sections based on whether user came from General, Rent Section, or Bills Section
+  if (editRentId) {
+    formTitleEl.textContent = "Edit Room Rent Details";
+    sectionGeneral.style.display = "none";
+    sectionBillOnly.style.display = "none";
+    sectionRentOnly.style.display = "block";
+  } else if (editBillId) {
+    formTitleEl.textContent = "Edit Electricity & Meter Readings";
+    sectionGeneral.style.display = "none";
+    sectionRentOnly.style.display = "none";
+    sectionBillOnly.style.display = "block";
+  } else {
+    formTitleEl.textContent = editTenantId ? "Edit Tenant Profile" : "Register New Tenant";
+    sectionRentOnly.style.display = "block";
+    sectionBillOnly.style.display = "block";
+    sectionGeneral.style.display = "block";
+  }
 
   function syncCycleEndPreview() {
     const startVal = startDateInput.value || getTodayIso();
@@ -876,7 +901,7 @@ async function initTenantForm() {
       startDateInput.value = startVal;
     }
     const endVal = addOneCalendarMonth(startVal);
-    endDatePreviewEl.textContent = `Rent Due: ${formatShortDate(startVal)} • E-Bill Due: ${formatShortDate(endVal)}`;
+    endDatePreviewEl.textContent = `Rent Due: ${formatShortDate(startVal)} • E-Bill Generates: ${formatShortDate(endVal)}`;
     return { startVal, endVal };
   }
 
@@ -891,16 +916,17 @@ async function initTenantForm() {
 
   startDateInput.addEventListener("change", syncCycleEndPreview);
   ["lastReading", "latestReading", "rent"].forEach((id) => {
-    document.getElementById(id).addEventListener("input", updateLivePreview);
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", updateLivePreview);
   });
 
-  if (editId) {
-    document.getElementById("headerTitle").textContent = "Edit Tenant Record";
-    const snap = await get(ref(db, `jodRent/tenants/${editId}`));
+  if (activeEditId) {
+    const snap = await get(ref(db, `jodRent/tenants/${activeEditId}`));
     if (snap.exists()) {
       const t = snap.val();
       const { rentPaid, billPaid } = getPaymentFlags(t);
       const cycle = getTenantCycleInfo(t);
+      
       document.getElementById("roomNo").value = t.roomNo || "";
       startDateInput.value = cycle.cycleStartDate;
       document.getElementById("tenantName").value = t.name || "";
@@ -911,6 +937,7 @@ async function initTenantForm() {
       document.getElementById("rent").value = t.rent || "";
       document.getElementById("rentPaid").value = rentPaid ? "true" : "false";
       document.getElementById("billPaid").value = billPaid ? "true" : "false";
+      
       if (t.aadhaarPhoto) {
         docPhotoData = t.aadhaarPhoto;
         previewImg.src = t.aadhaarPhoto;
@@ -939,36 +966,68 @@ async function initTenantForm() {
     const { startVal, endVal } = syncCycleEndPreview();
     const startDt = parseIsoDate(startVal) || new Date();
 
-    const id = editId || "room_" + Date.now();
-    const record = {
-      id,
-      roomNo: document.getElementById("roomNo").value.trim(),
-      cycleStartDate: startVal,
-      cycleEndDate: endVal,
-      cycleDate: startDt.getDate(),
-      name: document.getElementById("tenantName").value.trim(),
-      phone: document.getElementById("phone").value.trim(),
-      aadhaarNo: document.getElementById("aadhaarNo").value.trim(),
-      aadhaarPhoto: docPhotoData,
-      lastReading: Number(document.getElementById("lastReading").value) || 0,
-      latestReading: Number(document.getElementById("latestReading").value) || 0,
-      rent: Number(document.getElementById("rent").value) || 0,
-      rentPaid: document.getElementById("rentPaid").value === "true",
-      billPaid: document.getElementById("billPaid").value === "true",
-      updatedAt: Date.now()
-    };
+    const targetId = activeEditId || "room_" + Date.now();
+    
+    // Fetch existing record first if doing partial edit
+    let existingData = {};
+    if (activeEditId) {
+      const existingSnap = await get(ref(db, `jodRent/tenants/${activeEditId}`));
+      if (existingSnap.exists()) existingData = existingSnap.val();
+    }
+
+    let record = {};
+    if (editRentId) {
+      // Update only Rent data
+      record = {
+        ...existingData,
+        id: targetId,
+        rent: Number(document.getElementById("rent").value) || 0,
+        rentPaid: document.getElementById("rentPaid").value === "true",
+        updatedAt: Date.now()
+      };
+    } else if (editBillId) {
+      // Update only Electricity & Meter data
+      record = {
+        ...existingData,
+        id: targetId,
+        lastReading: Number(document.getElementById("lastReading").value) || 0,
+        latestReading: Number(document.getElementById("latestReading").value) || 0,
+        billPaid: document.getElementById("billPaid").value === "true",
+        updatedAt: Date.now()
+      };
+    } else {
+      // General full record save / add
+      record = {
+        ...existingData,
+        id: targetId,
+        roomNo: document.getElementById("roomNo").value.trim(),
+        cycleStartDate: startVal,
+        cycleEndDate: endVal,
+        cycleDate: startDt.getDate(),
+        name: document.getElementById("tenantName").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        aadhaarNo: document.getElementById("aadhaarNo").value.trim(),
+        aadhaarPhoto: docPhotoData,
+        lastReading: Number(document.getElementById("lastReading").value) || 0,
+        latestReading: Number(document.getElementById("latestReading").value) || 0,
+        rent: Number(document.getElementById("rent").value) || 0,
+        rentPaid: document.getElementById("rentPaid").value === "true",
+        billPaid: document.getElementById("billPaid").value === "true",
+        updatedAt: Date.now()
+      };
+    }
 
     try {
-      await set(ref(db, `jodRent/tenants/${id}`), record);
+      await set(ref(db, `jodRent/tenants/${targetId}`), record);
       await showAlertModal(
-        editId ? "Tenant record updated in Firebase." : "New tenant registered successfully.",
+        activeEditId ? "Record successfully updated in Firebase." : "New tenant registered successfully.",
         "Saved",
         "success"
       );
-      window.location.href = "index.html";
+      window.location.href = editRentId ? "rent.html" : editBillId ? "bills.html" : "index.html";
     } catch (err) {
       submitBtn.disabled = false;
-      submitBtn.textContent = "Save Tenant Record";
+      submitBtn.textContent = "Save Record";
       await showAlertModal("Could not save record: " + err.message, "Sync Error", "danger");
     }
   });
@@ -1009,26 +1068,14 @@ function initTenantDetail() {
     const maskedIdValue =
       fullIdValue.length >= 4 ? "XXXX-XXXX-" + fullIdValue.slice(-4) : fullIdValue;
 
-    const rentStateText = rentPaid
-      ? "Paid"
-      : isRentDueNow
-      ? `Due since ${formatShortDate(cycle.cycleStartDate)}`
-      : `Starts ${formatShortDate(cycle.cycleStartDate)}`;
-
-    const billStateText = billPaid
-      ? "Paid"
-      : isBillDueNow
-      ? `Due since ${formatShortDate(cycle.cycleEndDate)}`
-      : `Due on ${formatShortDate(cycle.cycleEndDate)}`;
-
     const whatsappText = encodeURIComponent(
       `*JOD RENT MANAGEMENT - Monthly Rent & E-Bill Statement*\n` +
       `Room No: *${t.roomNo}*\n` +
       `Tenant: ${t.name}\n` +
       `Billing Period: *${cycle.rangeLabel}*\n` +
-      `Meter Reading: ${t.lastReading} → ${t.latestReading} (*${units} Units* @ ₹${unitRate}/unit = ₹${electricityCost})\n` +
-      `Base Room Rent (Due ${formatShortDate(cycle.cycleStartDate)}): ₹${t.rent} (${rentStateText})\n` +
-      `Electricity Bill (Due ${formatShortDate(cycle.cycleEndDate)}): ₹${electricityCost} (${billStateText})\n` +
+      `Meter Reading: ${t.lastReading} → ${t.latestReading} (*${units} Units* @ ₹${unitRate}/unit = ${cycle.isBillDueDateReached ? `₹${electricityCost}` : "Pending Month End"})\n` +
+      `Base Room Rent: ₹${t.rent} (${rentPaid ? "Paid" : "Pending"})\n` +
+      `Electricity Bill: ${cycle.isBillDueDateReached ? `₹${electricityCost}` : "Generated at Month End"} (${billPaid ? "Paid" : "Pending"})\n` +
       `*Total Combined Amount: ₹${totalPayable}*`
     );
 
@@ -1064,12 +1111,14 @@ function initTenantDetail() {
 
         <div class="metrics-strip" style="margin-top:10px;">
           <div class="metric-item">
-            <span>Rent (${rentPaid ? "Paid" : isRentDueNow ? "Due" : "Upcoming"})</span>
+            <span>Base Rent (${rentPaid ? "Paid" : "Due"})</span>
             <strong>₹${t.rent}</strong>
+            <a href="add-tenant.html?edit-rent=${encodeURIComponent(t.id)}" style="font-size:0.7rem;color:var(--accent);display:block;margin-top:2px;">Edit Rent →</a>
           </div>
           <div class="metric-item">
-            <span>E-Bill (${billPaid ? "Paid" : isBillDueNow ? "Due" : "Month End"})</span>
-            <strong>₹${electricityCost}</strong>
+            <span>E-Bill (${cycle.isBillDueDateReached ? (billPaid ? "Paid" : "Due") : "Running"})</span>
+            <strong>${cycle.isBillDueDateReached ? `₹${electricityCost}` : "Not Due Yet"}</strong>
+            <a href="add-tenant.html?edit-bill=${encodeURIComponent(t.id)}" style="font-size:0.7rem;color:var(--accent);display:block;margin-top:2px;">Edit Meter →</a>
           </div>
           <div class="metric-item">
             <span>Total Bill</span>
@@ -1081,8 +1130,8 @@ function initTenantDetail() {
           <button id="toggleRentBtn" class="btn ${rentPaid ? "btn-outline" : "btn-success"}">
             ${rentPaid ? "Rent Paid ✓ (Undo)" : "Mark Rent Paid"}
           </button>
-          <button id="toggleBillBtn" class="btn ${billPaid ? "btn-outline" : "btn-success"}">
-            ${billPaid ? "E-Bill Paid ✓ (Undo)" : "Mark E-Bill Paid"}
+          <button id="toggleBillBtn" class="btn ${!cycle.isBillDueDateReached ? "btn-outline" : billPaid ? "btn-outline" : "btn-success"}" ${!cycle.isBillDueDateReached ? "disabled style='opacity:0.5;'" : ""}>
+            ${!cycle.isBillDueDateReached ? "Month Running" : billPaid ? "E-Bill Paid ✓ (Undo)" : "Mark E-Bill Paid"}
           </button>
         </div>
 
@@ -1112,7 +1161,7 @@ function initTenantDetail() {
       </div>
 
       <div class="btn-row">
-        <a href="add-tenant.html?edit=${encodeURIComponent(t.id)}" class="btn btn-primary">Edit Details</a>
+        <a href="add-tenant.html?edit=${encodeURIComponent(t.id)}" class="btn btn-primary">Edit Full Profile</a>
         <button id="deleteTenantBtn" class="btn btn-danger">Delete Room</button>
       </div>
     `;
@@ -1132,6 +1181,7 @@ function initTenantDetail() {
     };
 
     document.getElementById("toggleBillBtn").onclick = async () => {
+      if (!cycle.isBillDueDateReached) return;
       const currentFlags = getPaymentFlags(latestTenantData);
       const nextBillPaid = !currentFlags.billPaid;
       await update(ref(db, `jodRent/tenants/${id}`), {
@@ -1372,7 +1422,7 @@ function initCalendar() {
         matches.push({ tenant: t, cycle, role: "Rent Due (Start)" });
       }
       if (cycle.cycleEndDate === cellIso) {
-        matches.push({ tenant: t, cycle, role: "E-Bill Due (End)" });
+        matches.push({ tenant: t, cycle, role: "E-Bill Generated (End)" });
       }
     });
 
@@ -1445,7 +1495,7 @@ function initCalendar() {
     const dayEntries = getRoomsForCalendarDate(viewYear, viewMonth, selectedDay);
 
     if (dayEntries.length === 0) {
-      selectedRoomsEl.innerHTML = `<div class="empty-state" style="padding:20px 8px;">No rent or E-Bill due dates fall on ${labelDate}.</div>`;
+      selectedRoomsEl.innerHTML = `<div class="empty-state" style="padding:20px 8px;">No rent or E-Bill milestone dates fall on ${labelDate}.</div>`;
       return;
     }
 
@@ -1469,14 +1519,14 @@ function initCalendar() {
               <span class="badge ${bill.rentPaid ? "badge-paid" : bill.isRentDueNow ? "badge-pending" : "badge-alert"}">
                 Rent: ${bill.rentPaid ? "Paid" : bill.isRentDueNow ? "Due" : "Upcoming"}
               </span>
-              <span class="badge ${bill.billPaid ? "badge-paid" : bill.isBillDueNow ? "badge-pending" : "badge-alert"}">
-                E-Bill: ${bill.billPaid ? "Paid" : bill.isBillDueNow ? "Due" : "Month End"}
+              <span class="badge ${!cycle.isBillDueDateReached ? "badge-alert" : bill.billPaid ? "badge-paid" : "badge-pending"}">
+                E-Bill: ${!cycle.isBillDueDateReached ? "Running" : bill.billPaid ? "Paid" : "Due"}
               </span>
             </div>
           </div>
           <div class="metrics-strip">
             <div class="metric-item"><span>Rent</span><strong>₹${bill.baseRent}</strong></div>
-            <div class="metric-item"><span>E-Bill</span><strong>₹${bill.electricityCost}</strong></div>
+            <div class="metric-item"><span>E-Bill</span><strong>${cycle.isBillDueDateReached ? `₹${bill.electricityCost}` : "Pending End"}</strong></div>
             <div class="metric-item"><span>Total</span><strong style="color:var(--accent)">₹${bill.totalPayable}</strong></div>
           </div>
         </a>`;
