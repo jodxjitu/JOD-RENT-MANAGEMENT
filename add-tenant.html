@@ -42,73 +42,78 @@
       </div>
 
       <div class="glass-panel" style="padding:11px 14px;background:rgba(99,102,241,0.1);margin-bottom:14px;">
-        <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;">Next Month Due / End Date</div>
-        <div id="cycleEndDatePreview" style="font-size:0.86rem;font-weight:700;color:var(--accent);margin-top:2px;">Due / End Date: —</div>
+        <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;">Billing Milestones</div>
+        <div id="cycleEndDatePreview" style="font-size:0.86rem;font-weight:700;color:var(--accent);margin-top:2px;">Rent Due: — • E-Bill Generates: —</div>
       </div>
 
-      <div class="form-group">
-        <label for="tenantName">Tenant Full Name *</label>
-        <input type="text" id="tenantName" class="form-input" placeholder="Enter full name" required />
-      </div>
-
-      <div class="form-grid">
+      <div id="sectionGeneral">
         <div class="form-group">
-          <label for="phone">Phone Number *</label>
-          <input type="tel" id="phone" class="form-input" placeholder="10-digit mobile number" required />
+          <label for="tenantName">Tenant Full Name *</label>
+          <input type="text" id="tenantName" class="form-input" placeholder="Enter full name" required />
         </div>
-        <div class="form-group">
-          <label for="aadhaarNo">ID Number</label>
-          <input type="text" id="aadhaarNo" class="form-input" placeholder="Enter ID number" />
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="phone">Phone Number *</label>
+            <input type="tel" id="phone" class="form-input" placeholder="10-digit mobile number" required />
+          </div>
+          <div class="form-group">
+            <label for="aadhaarNo">ID Number</label>
+            <input type="text" id="aadhaarNo" class="form-input" placeholder="Enter ID number" />
+          </div>
         </div>
-      </div>
 
-      <div class="form-group">
-        <label for="aadhaarPhoto">Document Photo (Auto-Compressed)</label>
-        <input type="file" id="aadhaarPhoto" accept="image/*" class="form-input" />
-        <img id="aadhaarPreview" class="aadhaar-preview" alt="Document Preview" />
-      </div>
-
-      <div class="section-title" style="margin-top:20px;">Electricity Meter & Rent</div>
-
-      <div class="form-grid">
         <div class="form-group">
-          <label for="lastReading">Last Month Reading</label>
-          <input type="number" id="lastReading" class="form-input" value="0" required />
-        </div>
-        <div class="form-group">
-          <label for="latestReading">Latest Month Reading</label>
-          <input type="number" id="latestReading" class="form-input" value="0" required />
+          <label for="aadhaarPhoto">Document Photo (Auto-Compressed)</label>
+          <input type="file" id="aadhaarPhoto" accept="image/*" class="form-input" />
+          <img id="aadhaarPreview" class="aadhaar-preview" alt="Document Preview" />
         </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="rent">Monthly Base Rent (₹) *</label>
-          <input type="number" id="rent" class="form-input" placeholder="e.g. 3500" required />
+      <div id="sectionRentOnly">
+        <div class="section-title" style="margin-top:20px;">Room Rent Section</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="rent">Monthly Base Rent (₹) *</label>
+            <input type="number" id="rent" class="form-input" placeholder="e.g. 3500" required />
+          </div>
+          <div class="form-group">
+            <label for="rentPaid">Room Rent Status</label>
+            <select id="rentPaid" class="form-input">
+              <option value="false">Pending</option>
+              <option value="true">Paid</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="sectionBillOnly">
+        <div class="section-title" style="margin-top:20px;">Electricity Meter & E-Bill Section</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="lastReading">Last Month Reading</label>
+            <input type="number" id="lastReading" class="form-input" value="0" required />
+          </div>
+          <div class="form-group">
+            <label for="latestReading">Latest Month Reading</label>
+            <input type="number" id="latestReading" class="form-input" value="0" required />
+          </div>
         </div>
         <div class="form-group">
-          <label for="rentPaid">Room Rent Status</label>
-          <select id="rentPaid" class="form-input">
+          <label for="billPaid">Electricity Bill Status</label>
+          <select id="billPaid" class="form-input">
             <option value="false">Pending</option>
             <option value="true">Paid</option>
           </select>
         </div>
       </div>
 
-      <div class="form-group">
-        <label for="billPaid">Electricity Bill Status</label>
-        <select id="billPaid" class="form-input">
-          <option value="false">Pending</option>
-          <option value="true">Paid</option>
-        </select>
-      </div>
-
-      <div class="glass-panel" style="padding:12px 14px;background:rgba(147,51,234,0.12);margin-bottom:16px;">
+      <div class="glass-panel" style="padding:12px 14px;background:rgba(147,51,234,0.12);margin-bottom:16px;margin-top:16px;">
         <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Live Bill Calculation</div>
         <div id="liveBillPreview" style="font-size:0.9rem;font-weight:700;color:var(--accent);margin-top:3px;">0 Units (₹0) + ₹0 Rent = ₹0 Total</div>
       </div>
 
-      <button type="submit" id="saveTenantBtn" class="btn btn-primary">Save Tenant Record</button>
+      <button type="submit" id="saveTenantBtn" class="btn btn-primary">Save Record</button>
     </form>
   </main>
 
