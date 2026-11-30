@@ -161,7 +161,7 @@ function ensureSidebarDOM() {
       <div>
         <div class="sidebar-brand-box">
           <div class="brand">
-            <div class="brand-logo">JR</div>
+            <div class="brand-logo"><img src="logo.png" alt="JOD RENT Logo" /></div>
             <div>
               <div class="brand-title">JOD RENT</div>
               <span class="brand-sub">Management Suite</span>
@@ -187,7 +187,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.4</span>
+        <span>v1.5</span>
       </div>
     </aside>
   `;
@@ -345,7 +345,7 @@ function computeBilling(tenant) {
   };
 }
 
-function compressAadhaarImage(file) {
+function compressDocumentImage(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -811,7 +811,7 @@ async function initTenantForm() {
   const liveCalcEl = document.getElementById("liveBillPreview");
   const startDateInput = document.getElementById("cycleStartDate");
   const endDatePreviewEl = document.getElementById("cycleEndDatePreview");
-  let aadhaarPhotoData = "";
+  let docPhotoData = "";
 
   function syncCycleEndPreview() {
     const startVal = startDateInput.value || getTodayIso();
@@ -855,7 +855,7 @@ async function initTenantForm() {
       document.getElementById("rentPaid").value = rentPaid ? "true" : "false";
       document.getElementById("billPaid").value = billPaid ? "true" : "false";
       if (t.aadhaarPhoto) {
-        aadhaarPhotoData = t.aadhaarPhoto;
+        docPhotoData = t.aadhaarPhoto;
         previewImg.src = t.aadhaarPhoto;
         previewImg.style.display = "block";
       }
@@ -868,8 +868,8 @@ async function initTenantForm() {
   photoInput.addEventListener("change", async (event) => {
     const file = event.target.files[0];
     if (!file) return;
-    aadhaarPhotoData = await compressAadhaarImage(file);
-    previewImg.src = aadhaarPhotoData;
+    docPhotoData = await compressDocumentImage(file);
+    previewImg.src = docPhotoData;
     previewImg.style.display = "block";
   });
 
@@ -892,7 +892,7 @@ async function initTenantForm() {
       name: document.getElementById("tenantName").value.trim(),
       phone: document.getElementById("phone").value.trim(),
       aadhaarNo: document.getElementById("aadhaarNo").value.trim(),
-      aadhaarPhoto: aadhaarPhotoData,
+      aadhaarPhoto: docPhotoData,
       lastReading: Number(document.getElementById("lastReading").value) || 0,
       latestReading: Number(document.getElementById("latestReading").value) || 0,
       rent: Number(document.getElementById("rent").value) || 0,
@@ -929,7 +929,7 @@ function initTenantDetail() {
   }
 
   const wrapper = document.getElementById("detailWrapper");
-  let revealAadhaar = false;
+  let revealId = false;
   let latestTenantData = null;
   let isNavigatingAway = false;
 
@@ -945,9 +945,9 @@ function initTenantDetail() {
     } = computeBilling(t);
     const cycle = getTenantCycleInfo(t);
 
-    const fullAadhaar = String(t.aadhaarNo || "Not Provided");
-    const maskedAadhaar =
-      fullAadhaar.length >= 4 ? "XXXX-XXXX-" + fullAadhaar.slice(-4) : fullAadhaar;
+    const fullIdValue = String(t.aadhaarNo || "Not Provided");
+    const maskedIdValue =
+      fullIdValue.length >= 4 ? "XXXX-XXXX-" + fullIdValue.slice(-4) : fullIdValue;
 
     const whatsappText = encodeURIComponent(
       `*JOD RENT MANAGEMENT - Monthly Rent & E-Bill Statement*\n` +
@@ -1021,16 +1021,16 @@ function initTenantDetail() {
 
       <div class="glass-panel animate-in" style="animation-delay:0.08s">
         <div class="section-title">
-          <span>Aadhaar Identity Vault</span>
-          <button id="toggleAadhaarBtn" class="chip-btn">Show / Hide</button>
+          <span>Tenant ID Vault</span>
+          <button id="toggleIdBtn" class="chip-btn">Show / Hide</button>
         </div>
-        <p id="aadhaarText" style="font-size:1.05rem;letter-spacing:1.2px;font-weight:700;">
-          ${revealAadhaar ? fullAadhaar : maskedAadhaar}
+        <p id="idNumberText" style="font-size:1.05rem;letter-spacing:1.2px;font-weight:700;">
+          ${revealId ? fullIdValue : maskedIdValue}
         </p>
         ${
           t.aadhaarPhoto
-            ? `<img src="${t.aadhaarPhoto}" style="width:100%;border-radius:14px;margin-top:12px;border:1px solid var(--border);" alt="Aadhaar Document" />`
-            : `<p class="tenant-sub" style="margin-top:8px;">No Aadhaar photo attached.</p>`
+            ? `<img src="${t.aadhaarPhoto}" style="width:100%;border-radius:14px;margin-top:12px;border:1px solid var(--border);" alt="Tenant ID Document" />`
+            : `<p class="tenant-sub" style="margin-top:8px;">No ID document photo attached.</p>`
         }
       </div>
 
@@ -1128,11 +1128,11 @@ function initTenantDetail() {
       );
     };
 
-    document.getElementById("toggleAadhaarBtn").onclick = () => {
-      revealAadhaar = !revealAadhaar;
-      document.getElementById("aadhaarText").textContent = revealAadhaar
-        ? fullAadhaar
-        : maskedAadhaar;
+    document.getElementById("toggleIdBtn").onclick = () => {
+      revealId = !revealId;
+      document.getElementById("idNumberText").textContent = revealId
+        ? fullIdValue
+        : maskedIdValue;
     };
 
     document.getElementById("deleteTenantBtn").onclick = async () => {
