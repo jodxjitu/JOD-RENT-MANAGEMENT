@@ -28,22 +28,24 @@
 
   <main class="container">
     <form id="tenantForm" class="glass-panel animate-in">
-      <div class="section-title">Room & Billing Period</div>
+      <div id="sectionCycleInfo">
+        <div class="section-title">Room & Billing Period</div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="roomNo">Room Number *</label>
-          <input type="text" id="roomNo" class="form-input" placeholder="e.g. 101" required />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="roomNo">Room Number *</label>
+            <input type="text" id="roomNo" class="form-input" placeholder="e.g. 101" required />
+          </div>
+          <div class="form-group">
+            <label for="cycleStartDate">Cycle Start Date *</label>
+            <input type="date" id="cycleStartDate" class="form-input" required />
+          </div>
         </div>
-        <div class="form-group">
-          <label for="cycleStartDate">Cycle Start Date *</label>
-          <input type="date" id="cycleStartDate" class="form-input" required />
-        </div>
-      </div>
 
-      <div class="glass-panel" style="padding:11px 14px;background:rgba(99,102,241,0.1);margin-bottom:14px;">
-        <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;">Billing Milestones</div>
-        <div id="cycleEndDatePreview" style="font-size:0.86rem;font-weight:700;color:var(--accent);margin-top:2px;">Rent Due: — • E-Bill Generates: —</div>
+        <div class="glass-panel" style="padding:11px 14px;background:rgba(99,102,241,0.1);margin-bottom:14px;">
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;">Billing Milestones</div>
+          <div id="cycleEndDatePreview" style="font-size:0.86rem;font-weight:700;color:var(--accent);margin-top:2px;">Rent Due: — • E-Bill Generates: —</div>
+        </div>
       </div>
 
       <div id="sectionGeneral">
@@ -88,18 +90,18 @@
       </div>
 
       <div id="sectionBillOnly">
-        <div class="section-title" style="margin-top:20px;">Electricity Meter & E-Bill Section</div>
-        <div class="form-grid">
+        <div class="section-title" style="margin-top:20px;">Electricity Meter Section</div>
+        <div class="form-grid" id="meterFieldsGrid">
           <div class="form-group">
-            <label for="lastReading">Last Month Reading</label>
+            <label for="lastReading" id="lastReadingLabel">Starting Meter Reading (Move-in) *</label>
             <input type="number" id="lastReading" class="form-input" value="0" required />
           </div>
-          <div class="form-group">
+          <div class="form-group" id="latestReadingGroup">
             <label for="latestReading">Latest Month Reading</label>
-            <input type="number" id="latestReading" class="form-input" value="0" required />
+            <input type="number" id="latestReading" class="form-input" value="0" />
           </div>
         </div>
-        <div class="form-group">
+        <div class="form-group" id="billStatusGroup">
           <label for="billPaid">Electricity Bill Status</label>
           <select id="billPaid" class="form-input">
             <option value="false">Pending</option>
@@ -109,7 +111,7 @@
       </div>
 
       <div class="glass-panel" style="padding:12px 14px;background:rgba(147,51,234,0.12);margin-bottom:16px;margin-top:16px;">
-        <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Live Bill Calculation</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;">Live Summary</div>
         <div id="liveBillPreview" style="font-size:0.9rem;font-weight:700;color:var(--accent);margin-top:3px;">0 Units (₹0) + ₹0 Rent = ₹0 Total</div>
       </div>
 
