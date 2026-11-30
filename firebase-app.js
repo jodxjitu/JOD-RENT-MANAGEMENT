@@ -187,7 +187,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.5</span>
+        <span>v1.6</span>
       </div>
     </aside>
   `;
@@ -215,7 +215,7 @@ function ensureSidebarDOM() {
 }
 
 /* ==========================================================================
-   4. DATE CYCLE ENGINE (EXACT START DATE -> NEXT MONTH END / DUE DATE)
+   4. DATE CYCLE ENGINE (STRICT DUE DATE LOGIC)
    ========================================================================== */
 function toIsoDate(dateObj) {
   const y = dateObj.getFullYear();
@@ -277,16 +277,16 @@ function getTenantCycleInfo(tenant) {
   let statusBadge = null;
   let isDueDateReached = false;
 
+  // Jab tak current date end/due date tak nahi pahunchti, tab tak due nahi maana jayega
   if (daysToEnd <= 0) {
     isDueDateReached = true;
     statusBadge =
       daysToEnd === 0
         ? `Rent & Bill Due Today (${formatShortDate(endIso)})`
         : `Cycle Ended ${Math.abs(daysToEnd)}d Ago • Rent & Bill Due`;
-  } else if (todayDt && startDt && todayDt < startDt) {
-    statusBadge = `Starts ${formatShortDate(startIso)} • Due ${formatShortDate(endIso)}`;
-  } else if (daysToEnd <= 3) {
-    statusBadge = `Due in ${daysToEnd} Day${daysToEnd > 1 ? "s" : ""} (${formatShortDate(endIso)})`;
+  } else {
+    // Abhi due date aani baaki hai, isliye active/upcoming dikhayega
+    statusBadge = `Active Cycle • Due on ${formatShortDate(endIso)}`;
   }
 
   return {
@@ -320,10 +320,17 @@ function computeBilling(tenant) {
   const totalPayable = baseRent + electricityCost;
 
   const { rentPaid, billPaid } = getPaymentFlags(tenant);
-  const dueRentAmount = rentPaid ? 0 : baseRent;
-  const dueBillAmount = billPaid ? 0 : electricityCost;
+  const cycle = getTenantCycleInfo(tenant);
+
+  // Agar due date abhi nahi aayi hai, toh pending amount ko 0 consider karenge taaki dashboard par false due na dikhe
+  const isActuallyDue = cycle.isDueDateReached;
+
+  const dueRentAmount = !isActuallyDue || rentPaid ? 0 : baseRent;
+  const dueBillAmount = !isActuallyDue || billPaid ? 0 : electricityCost;
+  
   const collectedRentAmount = rentPaid ? baseRent : 0;
   const collectedBillAmount = billPaid ? electricityCost : 0;
+  
   const totalPendingAmount = dueRentAmount + dueBillAmount;
   const totalCollectedAmount = collectedRentAmount + collectedBillAmount;
   const allSettled = rentPaid && billPaid;
@@ -335,6 +342,7 @@ function computeBilling(tenant) {
     totalPayable,
     rentPaid,
     billPaid,
+    isActuallyDue,
     dueRentAmount,
     dueBillAmount,
     collectedRentAmount,
@@ -422,13 +430,13 @@ function initDashboard() {
       const bill = computeBilling(tenant);
       pendingAmount += bill.totalPendingAmount;
       collectedAmount += bill.totalCollectedAmount;
-      if (!bill.allSettled) {
+      if (bill.isActuallyDue && !bill.allSettled) {
         unsettledRooms++;
       }
     });
 
     document.getElementById("kpiTotalRooms").textContent = list.length;
-    document.getElementById("kpiRoomStatus").textContent = `${unsettledRooms} Unsettled • ${list.length - unsettledRooms} Settled`;
+    document.getElementById("kpiRoomStatus").textContent = `${unsettledRooms} Due Now • ${list.length - unsettledRooms} On Track`;
     document.getElementById("kpiPendingAmount").textContent = `₹${pendingAmount.toLocaleString("en-IN")}`;
     document.getElementById("kpiCollectedAmount").textContent = `₹${collectedAmount.toLocaleString("en-IN")}`;
   }
@@ -444,8 +452,8 @@ function initDashboard() {
         String(t.phone).includes(query) ||
         cycle.rangeLabel.toLowerCase().includes(query);
       if (!matchesQuery) return false;
-      if (activeFilter === "pending") return !bill.allSettled;
-      if (activeFilter === "paid") return bill.allSettled;
+      if (activeFilter === "pending") return bill.isActuallyDue && !bill.allSettled;
+      if (activeFilter === "paid") return bill.allSettled || !bill.isActuallyDue;
       return true;
     });
 
@@ -462,9 +470,16 @@ function initDashboard() {
           totalPayable,
           rentPaid,
           billPaid,
+          isActuallyDue,
           allSettled
         } = computeBilling(t);
         const cycle = getTenantCycleInfo(t);
+
+        const cardBadgeText = !isActuallyDue
+          ? "Upcoming Cycle"
+          : allSettled
+          ? "All Paid"
+          : "Due Now";
 
         return `
         <a href="tenant-detail.html?id=${encodeURIComponent(t.id)}" class="tenant-card" style="animation-delay:${index * 0.04}s">
@@ -475,8 +490,8 @@ function initDashboard() {
                 <div class="tenant-name">${t.name}</div>
                 <div class="tenant-sub">Phone: ${t.phone} • Cycle: ${cycle.rangeLabel}</div>
               </div>
-              <span class="badge ${allSettled ? "badge-paid" : "badge-pending"}">
-                ${allSettled ? "All Paid" : "Due"}
+              <span class="badge ${isActuallyDue && !allSettled ? "badge-pending" : "badge-paid"}">
+                ${cardBadgeText}
               </span>
             </div>
 
@@ -489,7 +504,7 @@ function initDashboard() {
               </span>
             </div>
 
-            ${cycle.statusBadge ? `<span class="badge ${cycle.isDueDateReached && !allSettled ? "badge-pending" : "badge-alert"}">${cycle.statusBadge}</span>` : ""}
+            ${cycle.statusBadge ? `<span class="badge ${isActuallyDue && !allSettled ? "badge-pending" : "badge-alert"}">${cycle.statusBadge}</span>` : ""}
           </div>
 
           <div class="metrics-strip">
@@ -554,13 +569,13 @@ function initRentSection() {
         collectedRent += bill.baseRent;
         paidRooms++;
       } else {
-        pendingRent += bill.baseRent;
+        if (bill.isActuallyDue) pendingRent += bill.baseRent;
         pendingRooms++;
       }
     });
 
     document.getElementById("rentPendingAmount").textContent = `₹${pendingRent.toLocaleString("en-IN")}`;
-    document.getElementById("rentPendingCount").textContent = `${pendingRooms} Room${pendingRooms === 1 ? "" : "s"} Due`;
+    document.getElementById("rentPendingCount").textContent = `${pendingRooms} Room${pendingRooms === 1 ? "" : "s"} Total`;
     document.getElementById("rentCollectedAmount").textContent = `₹${collectedRent.toLocaleString("en-IN")}`;
     document.getElementById("rentPaidCount").textContent = `${paidRooms} Room${paidRooms === 1 ? "" : "s"} Paid`;
     document.getElementById("rentTotalAmount").textContent = `₹${totalRent.toLocaleString("en-IN")}`;
@@ -605,7 +620,7 @@ function initRentSection() {
               </span>
             </div>
 
-            ${cycle.statusBadge ? `<span class="badge ${cycle.isDueDateReached && !rentPaid ? "badge-pending" : "badge-alert"}">${cycle.statusBadge}</span>` : ""}
+            ${cycle.statusBadge ? `<span class="badge badge-alert">${cycle.statusBadge}</span>` : ""}
 
             <div class="metrics-strip">
               <div class="metric-item">
@@ -694,13 +709,13 @@ function initBillsSection() {
         collectedBills += bill.electricityCost;
         paidCount++;
       } else {
-        pendingBills += bill.electricityCost;
+        if (bill.isActuallyDue) pendingBills += bill.electricityCost;
         pendingCount++;
       }
     });
 
     document.getElementById("billPendingAmount").textContent = `₹${pendingBills.toLocaleString("en-IN")}`;
-    document.getElementById("billPendingCount").textContent = `${pendingCount} Bill${pendingCount === 1 ? "" : "s"} Due`;
+    document.getElementById("billPendingCount").textContent = `${pendingCount} Bill${pendingCount === 1 ? "" : "s"} Total`;
     document.getElementById("billCollectedAmount").textContent = `₹${collectedBills.toLocaleString("en-IN")}`;
     document.getElementById("billPaidCount").textContent = `${paidCount} Bill${paidCount === 1 ? "" : "s"} Paid`;
     document.getElementById("billTotalUnits").textContent = `${totalUnits} U`;
