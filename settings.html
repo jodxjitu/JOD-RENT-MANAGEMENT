@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Settings - JOD RENT MANAGEMENT</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-page="settings">
@@ -15,7 +17,7 @@
   <header class="app-header">
     <div class="brand">
       <button type="button" class="menu-toggle-btn" data-sidebar-toggle aria-label="Open Menu">☰</button>
-      <div class="brand-logo">JR</div>
+      <div class="brand-logo"><img src="logo.png" alt="JOD RENT Logo" /></div>
       <div>
         <h1 class="brand-title">System Settings</h1>
         <span class="brand-sub">JOD RENT MANAGEMENT</span>
@@ -36,7 +38,7 @@
     <section class="glass-panel animate-in" style="animation-delay:0.08s">
       <div class="section-title">Database Backup</div>
       <p class="tenant-sub" style="margin-bottom:14px;">
-        Export a complete JSON snapshot of all rooms, meter readings, and Aadhaar documents from Firebase.
+        Export a complete JSON snapshot of all rooms, meter readings, and documents from Firebase.
       </p>
       <button id="exportJsonBtn" class="btn btn-outline">Download JSON Backup</button>
     </section>
