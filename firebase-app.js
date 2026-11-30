@@ -226,7 +226,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.9</span>
+        <span>v1.9.1</span>
       </div>
     </aside>
   `;
@@ -1320,6 +1320,10 @@ function initTenantDetail() {
       const totalPayable = baseRent + electricityCost;
       const { rentPaid, billPaid } = getPaymentFlags(current);
 
+      // CRITICAL FIX: Archive under cycleEndDate's month/date (e.g., Dec 22) instead of archive execution timestamp
+      const archiveDateObj = parseIsoDate(activeCycle.cycleEndDate) || new Date();
+      const archivedAtTimestamp = archiveDateObj.getTime();
+
       const historyEntry = {
         tenantId: current.id,
         roomNo: current.roomNo,
@@ -1338,7 +1342,7 @@ function initTenantDetail() {
         totalPayable: totalPayable,
         rentPaid: rentPaid,
         billPaid: billPaid,
-        archivedAt: Date.now()
+        archivedAt: archivedAtTimestamp
       };
 
       await push(ref(db, "jodRent/history"), historyEntry);
@@ -1354,7 +1358,7 @@ function initTenantDetail() {
       });
 
       await showAlertModal(
-        `Generated E-Bill for ${units} Units (₹${electricityCost}). Archived ${activeCycle.rangeLabel} to History. New cycle: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`,
+        `Generated E-Bill for ${units} Units (₹${electricityCost}). Archived ${activeCycle.rangeLabel} under ${formatShortDate(activeCycle.cycleEndDate)} to History. New cycle: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`,
         "Cycle Archived & Bill Generated",
         "success"
       );
