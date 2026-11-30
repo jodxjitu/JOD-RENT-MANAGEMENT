@@ -28,7 +28,7 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
 /* ==========================================================================
-   2. CENTERED CUSTOM POPUP MODAL SYSTEM
+   2. CENTERED CUSTOM POPUP & PROMPT MODAL SYSTEM
    ========================================================================== */
 let modalBackdropEl = null;
 
@@ -57,7 +57,9 @@ function showPopup({
   message = "",
   variant = "info",
   confirmText = "OK",
-  cancelText = null
+  cancelText = null,
+  isPrompt = false,
+  defaultValue = ""
 }) {
   return new Promise((resolve) => {
     const backdrop = ensureModalDOM();
@@ -78,7 +80,16 @@ function showPopup({
     }
 
     titleEl.textContent = title;
-    msgEl.textContent = message;
+
+    if (isPrompt) {
+      msgEl.innerHTML = `
+        <p style="margin-bottom:12px;">${message}</p>
+        <input type="number" id="modalPromptInput" class="form-input" value="${defaultValue}" placeholder="Enter reading..." style="margin-top:4px;" />
+      `;
+    } else {
+      msgEl.textContent = message;
+    }
+
     actionsEl.innerHTML = "";
 
     const closeModal = (result) => {
@@ -89,7 +100,7 @@ function showPopup({
     };
 
     const handleEsc = (e) => {
-      if (e.key === "Escape") closeModal(false);
+      if (e.key === "Escape") closeModal(isPrompt ? null : false);
     };
     document.addEventListener("keydown", handleEsc);
 
@@ -98,7 +109,7 @@ function showPopup({
       cancelBtn.type = "button";
       cancelBtn.className = "btn btn-outline";
       cancelBtn.textContent = cancelText;
-      cancelBtn.onclick = () => closeModal(false);
+      cancelBtn.onclick = () => closeModal(isPrompt ? null : false);
       actionsEl.appendChild(cancelBtn);
     }
 
@@ -106,16 +117,31 @@ function showPopup({
     okBtn.type = "button";
     okBtn.className = `btn ${variant === "danger" ? "btn-danger" : "btn-primary"}`;
     okBtn.textContent = confirmText;
-    okBtn.onclick = () => closeModal(true);
+    okBtn.onclick = () => {
+      if (isPrompt) {
+        const val = document.getElementById("modalPromptInput").value;
+        closeModal(val);
+      } else {
+        closeModal(true);
+      }
+    };
     actionsEl.appendChild(okBtn);
 
     backdrop.onclick = (e) => {
-      if (e.target === backdrop) closeModal(false);
+      if (e.target === backdrop) closeModal(isPrompt ? null : false);
     };
 
     requestAnimationFrame(() => {
       backdrop.classList.add("is-open");
-      okBtn.focus();
+      if (isPrompt) {
+        const inputEl = document.getElementById("modalPromptInput");
+        if (inputEl) {
+          inputEl.focus();
+          inputEl.select();
+        }
+      } else {
+        okBtn.focus();
+      }
     });
   });
 }
@@ -130,7 +156,20 @@ function showConfirmModal(message, title = "Confirm Action", variant = "info", c
     message,
     variant,
     confirmText,
-    cancelText: "Cancel"
+    cancelText: "Cancel",
+    isPrompt: false
+  });
+}
+
+function showPromptModal({ title = "Input Required", message = "", defaultValue = "", confirmText = "Confirm" }) {
+  return showPopup({
+    title,
+    message,
+    variant: "info",
+    confirmText,
+    cancelText: "Cancel",
+    isPrompt: true,
+    defaultValue
   });
 }
 
@@ -187,7 +226,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.8</span>
+        <span>v1.9</span>
       </div>
     </aside>
   `;
@@ -216,8 +255,6 @@ function ensureSidebarDOM() {
 
 /* ==========================================================================
    4. DATE CYCLE & BILLING ENGINE
-      - Rent due at MONTH START (cycleStartDate)
-      - Electricity Bill due ONLY when MONTH ENDS (cycleEndDate reached)
    ========================================================================== */
 function toIsoDate(dateObj) {
   const y = dateObj.getFullYear();
@@ -277,7 +314,7 @@ function getTenantCycleInfo(tenant) {
   const daysToEnd = endDt && todayDt ? Math.round((endDt - todayDt) / msPerDay) : 0;
 
   const isRentDueDateReached = daysFromStart >= 0;
-  const isBillDueDateReached = daysToEnd <= 0; // E-Bill is only due when month/cycle ends
+  const isBillDueDateReached = daysToEnd <= 0;
 
   const rangeLabel = `${formatShortDate(startIso)} → ${formatShortDate(endIso)}`;
 
@@ -323,8 +360,6 @@ function computeBilling(tenant) {
   const cycle = getTenantCycleInfo(tenant);
   const { rentPaid, billPaid } = getPaymentFlags(tenant);
 
-  // Rent is due from cycleStartDate.
-  // Electricity bill is 0 until cycleEndDate (month completion) is reached.
   const isRentDueNow = cycle.isRentDueDateReached && !rentPaid;
   const electricityCost = cycle.isBillDueDateReached ? units * unitRate : 0;
   const isBillDueNow = cycle.isBillDueDateReached && !billPaid && electricityCost > 0;
@@ -413,7 +448,7 @@ const activePage = document.body.dataset.page;
 })();
 
 /* ==========================================================================
-   7. DASHBOARD CONTROLLER (index.html) - COMBINED DATA VIEW
+   7. DASHBOARD CONTROLLER (index.html)
    ========================================================================== */
 function initDashboard() {
   const gridEl = document.getElementById("roomsGrid");
@@ -854,7 +889,7 @@ function initBillsSection() {
 }
 
 /* ==========================================================================
-   8. ADD / EDIT TENANT CONTROLLER (add-tenant.html) - SMART MOVE-IN METER
+   8. ADD / EDIT TENANT CONTROLLER (add-tenant.html)
    ========================================================================== */
 async function initTenantForm() {
   const params = new URLSearchParams(window.location.search);
@@ -885,7 +920,6 @@ async function initTenantForm() {
 
   let docPhotoData = "";
 
-  // Configure visible fields based on mode: New Tenant vs Edit Rent vs Edit Bill vs Full Edit
   if (editRentId) {
     formTitleEl.textContent = "Edit Room Rent Details";
     sectionCycleInfo.style.display = "none";
@@ -910,7 +944,6 @@ async function initTenantForm() {
     document.getElementById("phone").required = false;
     document.getElementById("rent").required = false;
   } else if (isNewTenant) {
-    // New Tenant: only ask for Starting Meter Reading (move-in reading)
     formTitleEl.textContent = "Register New Tenant";
     sectionCycleInfo.style.display = "block";
     sectionGeneral.style.display = "block";
@@ -920,7 +953,6 @@ async function initTenantForm() {
     latestReadingGroup.style.display = "none";
     billStatusGroup.style.display = "none";
   } else {
-    // Full Edit Profile
     formTitleEl.textContent = "Edit Tenant Profile";
     sectionCycleInfo.style.display = "block";
     sectionGeneral.style.display = "block";
@@ -951,7 +983,7 @@ async function initTenantForm() {
     });
 
     if (isNewTenant) {
-      liveCalcEl.textContent = `Move-in Reading: ${startRead} • Initial Rent: ₹${previewData.baseRent} (E-Bill starts at 0 Units)`;
+      liveCalcEl.textContent = `Move-in Reading: ${startRead} • Initial Rent: ₹${previewData.baseRent} (E-Bill generates at month end)`;
     } else {
       const unitCost = previewData.units * unitRate;
       liveCalcEl.textContent = `${previewData.units} Units (₹${unitCost}) + ₹${previewData.baseRent} Rent`;
@@ -1256,19 +1288,38 @@ function initTenantDetail() {
     document.getElementById("rolloverCycleBtn").onclick = async () => {
       const current = latestTenantData;
       const activeCycle = getTenantCycleInfo(current);
+      
+      const latestReadingInput = await showPromptModal({
+        title: "Final Meter Reading & E-Bill",
+        message: `Enter the final meter reading for room ${current.roomNo} (${current.name}) to close cycle (${activeCycle.rangeLabel}):`,
+        defaultValue: current.latestReading || 0,
+        confirmText: "Generate & Start Next"
+      });
+
+      if (latestReadingInput === null) return;
+
+      const newLatestReading = Number(latestReadingInput);
+      if (Number.isNaN(newLatestReading)) {
+        await showAlertModal("Please enter a valid numeric meter reading.", "Invalid Input", "danger");
+        return;
+      }
+
+      if (newLatestReading < Number(current.lastReading)) {
+        await showAlertModal(`Latest reading (${newLatestReading}) cannot be less than last reading (${current.lastReading}).`, "Invalid Reading", "danger");
+        return;
+      }
+
       const nextStartIso = activeCycle.cycleEndDate;
       const nextEndIso = addOneCalendarMonth(nextStartIso);
       const nextStartDt = parseIsoDate(nextStartIso) || new Date();
 
-      const confirmed = await showConfirmModal(
-        `Archive cycle (${activeCycle.rangeLabel}) to History? Next cycle will run from ${formatShortDate(nextStartIso)} to ${formatShortDate(nextEndIso)}, set Last Reading to ${Number(current.latestReading) || 0}, and reset Rent & E-Bill.`,
-        "Start Next Billing Cycle?",
-        "info",
-        "Archive & Start"
-      );
-      if (!confirmed) return;
+      const last = Number(current.lastReading) || 0;
+      const units = Math.max(0, newLatestReading - last);
+      const electricityCost = units * unitRate;
+      const baseRent = Number(current.rent) || 0;
+      const totalPayable = baseRent + electricityCost;
+      const { rentPaid, billPaid } = getPaymentFlags(current);
 
-      const bill = computeBilling(current);
       const historyEntry = {
         tenantId: current.id,
         roomNo: current.roomNo,
@@ -1278,15 +1329,15 @@ function initTenantDetail() {
         cycleEndDate: activeCycle.cycleEndDate,
         cycleRangeLabel: activeCycle.rangeLabel,
         cycleDate: activeCycle.cycleDay,
-        lastReading: Number(current.lastReading) || 0,
-        latestReading: Number(current.latestReading) || 0,
-        units: bill.units,
+        lastReading: last,
+        latestReading: newLatestReading,
+        units: units,
         unitRate,
-        rent: bill.baseRent,
-        electricityCost: bill.electricityCost,
-        totalPayable: bill.totalPayable,
-        rentPaid: bill.rentPaid,
-        billPaid: bill.billPaid,
+        rent: baseRent,
+        electricityCost: electricityCost,
+        totalPayable: totalPayable,
+        rentPaid: rentPaid,
+        billPaid: billPaid,
         archivedAt: Date.now()
       };
 
@@ -1295,15 +1346,16 @@ function initTenantDetail() {
         cycleStartDate: nextStartIso,
         cycleEndDate: nextEndIso,
         cycleDate: nextStartDt.getDate(),
-        lastReading: Number(current.latestReading) || 0,
+        lastReading: newLatestReading,
+        latestReading: newLatestReading,
         rentPaid: false,
         billPaid: false,
         updatedAt: Date.now()
       });
 
       await showAlertModal(
-        `Archived ${activeCycle.rangeLabel} to History. New cycle: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`,
-        "Cycle Archived",
+        `Generated E-Bill for ${units} Units (₹${electricityCost}). Archived ${activeCycle.rangeLabel} to History. New cycle: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`,
+        "Cycle Archived & Bill Generated",
         "success"
       );
     };
