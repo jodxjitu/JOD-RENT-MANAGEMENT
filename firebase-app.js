@@ -854,7 +854,7 @@ function initBillsSection() {
 }
 
 /* ==========================================================================
-   8. ADD / EDIT TENANT CONTROLLER (add-tenant.html) - SEPARATED EDIT MENUS
+   8. ADD / EDIT TENANT CONTROLLER (add-tenant.html) - SMART MOVE-IN METER
    ========================================================================== */
 async function initTenantForm() {
   const params = new URLSearchParams(window.location.search);
@@ -862,6 +862,7 @@ async function initTenantForm() {
   const editRentId = params.get("edit-rent");
   const editBillId = params.get("edit-bill");
   const activeEditId = editTenantId || editRentId || editBillId;
+  const isNewTenant = !activeEditId;
 
   const form = document.getElementById("tenantForm");
   const photoInput = document.getElementById("aadhaarPhoto");
@@ -869,30 +870,65 @@ async function initTenantForm() {
   const liveCalcEl = document.getElementById("liveBillPreview");
   const startDateInput = document.getElementById("cycleStartDate");
   const endDatePreviewEl = document.getElementById("cycleEndDatePreview");
-  
+
+  const sectionCycleInfo = document.getElementById("sectionCycleInfo");
   const sectionGeneral = document.getElementById("sectionGeneral");
   const sectionRentOnly = document.getElementById("sectionRentOnly");
   const sectionBillOnly = document.getElementById("sectionBillOnly");
   const formTitleEl = document.getElementById("headerTitle");
-  
+
+  const lastReadingLabel = document.getElementById("lastReadingLabel");
+  const latestReadingGroup = document.getElementById("latestReadingGroup");
+  const billStatusGroup = document.getElementById("billStatusGroup");
+  const lastReadingInput = document.getElementById("lastReading");
+  const latestReadingInput = document.getElementById("latestReading");
+
   let docPhotoData = "";
 
-  // Hide/Show sections based on whether user came from General, Rent Section, or Bills Section
+  // Configure visible fields based on mode: New Tenant vs Edit Rent vs Edit Bill vs Full Edit
   if (editRentId) {
     formTitleEl.textContent = "Edit Room Rent Details";
+    sectionCycleInfo.style.display = "none";
     sectionGeneral.style.display = "none";
     sectionBillOnly.style.display = "none";
     sectionRentOnly.style.display = "block";
+    document.getElementById("roomNo").required = false;
+    document.getElementById("tenantName").required = false;
+    document.getElementById("phone").required = false;
+    lastReadingInput.required = false;
   } else if (editBillId) {
-    formTitleEl.textContent = "Edit Electricity & Meter Readings";
+    formTitleEl.textContent = "Update Meter Reading & E-Bill";
+    sectionCycleInfo.style.display = "none";
     sectionGeneral.style.display = "none";
     sectionRentOnly.style.display = "none";
     sectionBillOnly.style.display = "block";
-  } else {
-    formTitleEl.textContent = editTenantId ? "Edit Tenant Profile" : "Register New Tenant";
+    lastReadingLabel.textContent = "Previous / Starting Reading *";
+    latestReadingGroup.style.display = "block";
+    billStatusGroup.style.display = "block";
+    document.getElementById("roomNo").required = false;
+    document.getElementById("tenantName").required = false;
+    document.getElementById("phone").required = false;
+    document.getElementById("rent").required = false;
+  } else if (isNewTenant) {
+    // New Tenant: only ask for Starting Meter Reading (move-in reading)
+    formTitleEl.textContent = "Register New Tenant";
+    sectionCycleInfo.style.display = "block";
+    sectionGeneral.style.display = "block";
     sectionRentOnly.style.display = "block";
     sectionBillOnly.style.display = "block";
+    lastReadingLabel.textContent = "Starting Meter Reading (Move-in) *";
+    latestReadingGroup.style.display = "none";
+    billStatusGroup.style.display = "none";
+  } else {
+    // Full Edit Profile
+    formTitleEl.textContent = "Edit Tenant Profile";
+    sectionCycleInfo.style.display = "block";
     sectionGeneral.style.display = "block";
+    sectionRentOnly.style.display = "block";
+    sectionBillOnly.style.display = "block";
+    lastReadingLabel.textContent = "Last Month Reading *";
+    latestReadingGroup.style.display = "block";
+    billStatusGroup.style.display = "block";
   }
 
   function syncCycleEndPreview() {
@@ -906,12 +942,20 @@ async function initTenantForm() {
   }
 
   function updateLivePreview() {
+    const startRead = Number(lastReadingInput.value) || 0;
+    const endRead = isNewTenant ? startRead : Number(latestReadingInput.value) || 0;
     const previewData = computeBilling({
-      lastReading: document.getElementById("lastReading").value,
-      latestReading: document.getElementById("latestReading").value,
+      lastReading: startRead,
+      latestReading: endRead,
       rent: document.getElementById("rent").value
     });
-    liveCalcEl.textContent = `${previewData.units} Units (₹${previewData.electricityCost}) + ₹${previewData.baseRent} Rent = ₹${previewData.totalPayable} Total`;
+
+    if (isNewTenant) {
+      liveCalcEl.textContent = `Move-in Reading: ${startRead} • Initial Rent: ₹${previewData.baseRent} (E-Bill starts at 0 Units)`;
+    } else {
+      const unitCost = previewData.units * unitRate;
+      liveCalcEl.textContent = `${previewData.units} Units (₹${unitCost}) + ₹${previewData.baseRent} Rent`;
+    }
   }
 
   startDateInput.addEventListener("change", syncCycleEndPreview);
@@ -926,18 +970,18 @@ async function initTenantForm() {
       const t = snap.val();
       const { rentPaid, billPaid } = getPaymentFlags(t);
       const cycle = getTenantCycleInfo(t);
-      
+
       document.getElementById("roomNo").value = t.roomNo || "";
       startDateInput.value = cycle.cycleStartDate;
       document.getElementById("tenantName").value = t.name || "";
       document.getElementById("phone").value = t.phone || "";
       document.getElementById("aadhaarNo").value = t.aadhaarNo || "";
-      document.getElementById("lastReading").value = t.lastReading || 0;
-      document.getElementById("latestReading").value = t.latestReading || 0;
+      lastReadingInput.value = t.lastReading || 0;
+      latestReadingInput.value = t.latestReading || 0;
       document.getElementById("rent").value = t.rent || "";
       document.getElementById("rentPaid").value = rentPaid ? "true" : "false";
       document.getElementById("billPaid").value = billPaid ? "true" : "false";
-      
+
       if (t.aadhaarPhoto) {
         docPhotoData = t.aadhaarPhoto;
         previewImg.src = t.aadhaarPhoto;
@@ -965,10 +1009,8 @@ async function initTenantForm() {
 
     const { startVal, endVal } = syncCycleEndPreview();
     const startDt = parseIsoDate(startVal) || new Date();
-
     const targetId = activeEditId || "room_" + Date.now();
-    
-    // Fetch existing record first if doing partial edit
+
     let existingData = {};
     if (activeEditId) {
       const existingSnap = await get(ref(db, `jodRent/tenants/${activeEditId}`));
@@ -977,7 +1019,6 @@ async function initTenantForm() {
 
     let record = {};
     if (editRentId) {
-      // Update only Rent data
       record = {
         ...existingData,
         id: targetId,
@@ -986,17 +1027,34 @@ async function initTenantForm() {
         updatedAt: Date.now()
       };
     } else if (editBillId) {
-      // Update only Electricity & Meter data
       record = {
         ...existingData,
         id: targetId,
-        lastReading: Number(document.getElementById("lastReading").value) || 0,
-        latestReading: Number(document.getElementById("latestReading").value) || 0,
+        lastReading: Number(lastReadingInput.value) || 0,
+        latestReading: Number(latestReadingInput.value) || 0,
         billPaid: document.getElementById("billPaid").value === "true",
         updatedAt: Date.now()
       };
+    } else if (isNewTenant) {
+      const initialReading = Number(lastReadingInput.value) || 0;
+      record = {
+        id: targetId,
+        roomNo: document.getElementById("roomNo").value.trim(),
+        cycleStartDate: startVal,
+        cycleEndDate: endVal,
+        cycleDate: startDt.getDate(),
+        name: document.getElementById("tenantName").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        aadhaarNo: document.getElementById("aadhaarNo").value.trim(),
+        aadhaarPhoto: docPhotoData,
+        lastReading: initialReading,
+        latestReading: initialReading,
+        rent: Number(document.getElementById("rent").value) || 0,
+        rentPaid: document.getElementById("rentPaid").value === "true",
+        billPaid: false,
+        updatedAt: Date.now()
+      };
     } else {
-      // General full record save / add
       record = {
         ...existingData,
         id: targetId,
@@ -1008,8 +1066,8 @@ async function initTenantForm() {
         phone: document.getElementById("phone").value.trim(),
         aadhaarNo: document.getElementById("aadhaarNo").value.trim(),
         aadhaarPhoto: docPhotoData,
-        lastReading: Number(document.getElementById("lastReading").value) || 0,
-        latestReading: Number(document.getElementById("latestReading").value) || 0,
+        lastReading: Number(lastReadingInput.value) || 0,
+        latestReading: Number(latestReadingInput.value) || 0,
         rent: Number(document.getElementById("rent").value) || 0,
         rentPaid: document.getElementById("rentPaid").value === "true",
         billPaid: document.getElementById("billPaid").value === "true",
@@ -1020,7 +1078,7 @@ async function initTenantForm() {
     try {
       await set(ref(db, `jodRent/tenants/${targetId}`), record);
       await showAlertModal(
-        activeEditId ? "Record successfully updated in Firebase." : "New tenant registered successfully.",
+        activeEditId ? "Record successfully updated in Firebase." : "New tenant registered with starting meter reading.",
         "Saved",
         "success"
       );
@@ -1032,7 +1090,6 @@ async function initTenantForm() {
     }
   });
 }
-
 /* ==========================================================================
    9. TENANT DETAIL CONTROLLER (tenant-detail.html)
    ========================================================================== */
