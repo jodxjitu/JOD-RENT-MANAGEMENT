@@ -1097,7 +1097,7 @@ async function initTenantForm() {
 }
 
 /* ==========================================================================
-   9. TENANT DETAIL CONTROLLER (tenant-detail.html - READINGS & DATES)
+   9. TENANT DETAIL CONTROLLER (tenant-detail.html - ROOM NUMBER HIGHLIGHTED)
    ========================================================================== */
 function initTenantDetail() {
   const params = new URLSearchParams(window.location.search);
@@ -1132,23 +1132,24 @@ function initTenantDetail() {
     const prevDateStr = t.lastReadingDate ? formatShortDate(t.lastReadingDate) : "N/A";
     const latestDateStr = t.latestReadingDate ? formatShortDate(t.latestReadingDate) : formatShortDate(cycle.cycleEndDate);
 
+    // WhatsApp slip strictly configured with exact Room Number and details
     const whatsappText = encodeURIComponent(
       `*JOD RENT MANAGEMENT - Monthly Statement*\n` +
-      `Room No: *${t.roomNo}*\n` +
-      `Tenant: ${t.name}\n` +
-      `Billing Period: *${cycle.rangeLabel}*\n` +
-      `Meter Readings: ${t.lastReading || 0} (${prevDateStr}) → ${t.latestReading || 0} (${latestDateStr})\n` +
-      `Base Room Rent: ₹${t.rent} (${rentPaid ? "Paid" : "Pending"})\n` +
-      `Electricity Bill: ₹${electricityCost} (${billPaid ? "Paid" : "Pending"})\n` +
-      `*Total Combined Amount: ₹${totalPayable}*`
+      `🏠 *ROOM NUMBER: ${t.roomNo}*\n` +
+      `👤 Tenant Name: ${t.name}\n` +
+      `📅 Billing Period: *${cycle.rangeLabel}*\n` +
+      `⚡ Readings: ${t.lastReading || 0} (${prevDateStr}) → ${t.latestReading || 0} (${latestDateStr})\n` +
+      `💵 Base Room Rent: ₹${t.rent} (${rentPaid ? "Paid" : "Pending"})\n` +
+      `💡 Electricity Bill: ₹${electricityCost} (${billPaid ? "Paid" : "Pending"})\n` +
+      `*Total Payable for Room ${t.roomNo}: ₹${totalPayable}*`
     );
 
     wrapper.innerHTML = `
       <div class="glass-panel animate-in">
         <div class="card-header">
           <div>
-            <span class="room-tag">Room ${t.roomNo}</span>
-            <h2 class="tenant-name" style="font-size:1.35rem;">${t.name}</h2>
+            <span class="room-tag" style="font-size:0.9rem;padding:4px 10px;">Room ${t.roomNo}</span>
+            <h2 class="tenant-name" style="font-size:1.35rem;margin-top:4px;">${t.name}</h2>
             <p class="tenant-sub">Phone: ${t.phone} • Period: ${cycle.rangeLabel}</p>
           </div>
           <span class="badge ${hasAnyDueNow ? "badge-pending" : "badge-paid"}">
@@ -1206,7 +1207,7 @@ function initTenantDetail() {
 
       <div class="glass-panel animate-in" style="animation-delay:0.08s">
         <div class="section-title">
-          <span>Tenant ID Vault</span>
+          <span>Tenant ID Vault (Room ${t.roomNo})</span>
           <button id="toggleIdBtn" class="chip-btn">Show / Hide</button>
         </div>
         <p id="idNumberText" style="font-size:1.05rem;letter-spacing:1.2px;font-weight:700;">
@@ -1221,12 +1222,12 @@ function initTenantDetail() {
 
       <div class="btn-row" style="margin-bottom:12px;">
         <a href="tel:${t.phone}" class="btn btn-outline">Call Tenant</a>
-        <a href="https://wa.me/91${t.phone.replace(/\D/g, "").slice(-10)}?text=${whatsappText}" target="_blank" class="btn btn-success">WhatsApp Slip</a>
+        <a href="https://wa.me/91${t.phone.replace(/\D/g, "").slice(-10)}?text=${whatsappText}" target="_blank" class="btn btn-success">WhatsApp Slip (Room ${t.roomNo})</a>
       </div>
 
       <div class="btn-row">
         <a href="add-tenant.html?edit=${encodeURIComponent(t.id)}" class="btn btn-primary">Edit Full Profile</a>
-        <button id="deleteTenantBtn" class="btn btn-danger">Delete Room</button>
+        <button id="deleteTenantBtn" class="btn btn-danger">Delete Room ${t.roomNo}</button>
       </div>
     `;
 
@@ -1237,7 +1238,7 @@ function initTenantDetail() {
         rentPaid: nextRentPaid,
         billPaid: currentFlags.billPaid
       });
-      await showAlertModal(nextRentPaid ? "Room Rent marked as Paid." : "Room Rent marked as Pending.", "Rent Status Updated", "success");
+      await showAlertModal(`Room ${t.roomNo} rent marked as ${nextRentPaid ? "Paid" : "Pending"}.`, "Rent Updated", "success");
     };
 
     document.getElementById("toggleBillBtn").onclick = async () => {
@@ -1248,17 +1249,16 @@ function initTenantDetail() {
         billPaid: nextBillPaid,
         rentPaid: currentFlags.rentPaid
       });
-      await showAlertModal(nextBillPaid ? "Electricity Bill marked as Paid." : "Electricity Bill marked as Pending.", "E-Bill Status Updated", "success");
+      await showAlertModal(`Room ${t.roomNo} electricity bill marked as ${nextBillPaid ? "Paid" : "Pending"}.`, "E-Bill Updated", "success");
     };
 
     document.getElementById("rolloverCycleBtn").onclick = async () => {
       const current = latestTenantData;
       const activeCycle = getTenantCycleInfo(current);
       
-      // Prompt modal to capture both readings & dates manually
       const manualBillInput = await showPromptModal({
-        title: "Manual Bill & Readings Closure",
-        message: `Enter final bill amount (₹) for room ${current.roomNo} (${activeCycle.rangeLabel}):`,
+        title: `Room ${current.roomNo} — Close Cycle`,
+        message: `Enter final manual E-Bill amount (₹) for Room ${current.roomNo} (${activeCycle.rangeLabel}):`,
         defaultValue: current.electricityCost || 0,
         confirmText: "Archive & Start Next"
       });
@@ -1305,7 +1305,6 @@ function initTenantDetail() {
 
       await push(ref(db, "jodRent/history"), historyEntry);
       
-      // Start next cycle, rolling over previous latest reading as new last reading
       await update(ref(db, `jodRent/tenants/${id}`), {
         cycleStartDate: nextStartIso,
         cycleEndDate: nextEndIso,
@@ -1320,7 +1319,7 @@ function initTenantDetail() {
         updatedAt: Date.now()
       });
 
-      await showAlertModal(`Archived ${activeCycle.rangeLabel} with E-Bill ₹${newManualBill}. New cycle started: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`, "Cycle Archived", "success");
+      await showAlertModal(`Room ${current.roomNo} cycle archived with E-Bill ₹${newManualBill}. New cycle started.`, "Cycle Archived", "success");
     };
 
     document.getElementById("toggleIdBtn").onclick = () => {
@@ -1330,12 +1329,12 @@ function initTenantDetail() {
 
     document.getElementById("deleteTenantBtn").onclick = async () => {
       const current = latestTenantData;
-      const confirmed = await showConfirmModal(`Permanently remove Room ${current.roomNo} (${current.name}) and its records?`, "Delete Tenant Record?", "danger", "Delete");
+      const confirmed = await showConfirmModal(`Permanently remove Room ${current.roomNo} (${current.name}) and all its data?`, "Delete Room Record?", "danger", "Delete");
       if (!confirmed) return;
 
       isNavigatingAway = true;
       await remove(ref(db, `jodRent/tenants/${id}`));
-      await showAlertModal("Tenant record deleted.", "Deleted", "success");
+      await showAlertModal(`Room ${current.roomNo} deleted.`, "Deleted", "success");
       window.location.href = "index.html";
     };
   }
