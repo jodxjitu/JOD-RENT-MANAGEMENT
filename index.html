@@ -27,21 +27,36 @@
   </header>
 
   <main class="container">
-    <section class="kpi-grid animate-in">
+    <!-- Separated KPI Summary Strip: Rent & E-Bill Dedicated Boxes -->
+    <section class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">Total Rooms</div>
         <div class="kpi-value" id="kpiTotalRooms">0</div>
-        <div class="kpi-sub" id="kpiRoomStatus">0 Unsettled • 0 Settled</div>
+        <div class="kpi-sub" id="kpiRoomStatus">0 Active</div>
       </div>
+
       <div class="kpi-card">
-        <div class="kpi-label">Total Pending</div>
-        <div class="kpi-value" id="kpiPendingAmount" style="color:var(--danger);">₹0</div>
-        <div class="kpi-sub">Rent + Electricity</div>
+        <div class="kpi-label">Rent Pending</div>
+        <div class="kpi-value" style="color:var(--danger)" id="kpiRentPending">₹0</div>
+        <div class="kpi-sub" id="kpiRentPendingSub">0 Rooms Due</div>
       </div>
+
       <div class="kpi-card">
-        <div class="kpi-label">Total Collected</div>
-        <div class="kpi-value" id="kpiCollectedAmount" style="color:var(--success);">₹0</div>
-        <div class="kpi-sub">Current Cycle</div>
+        <div class="kpi-label">Rent Collected</div>
+        <div class="kpi-value" style="color:var(--success)" id="kpiRentCollected">₹0</div>
+        <div class="kpi-sub">Current Cycle Rent</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">E-Bill Pending (Manual)</div>
+        <div class="kpi-value" style="color:var(--warning, #f59e0b)" id="kpiBillPending">₹0</div>
+        <div class="kpi-sub" id="kpiBillPendingSub">0 Bills Due</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">E-Bill Collected</div>
+        <div class="kpi-value" style="color:var(--accent)" id="kpiBillCollected">₹0</div>
+        <div class="kpi-sub">Manual E-Bill Paid</div>
       </div>
     </section>
 
