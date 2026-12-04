@@ -443,7 +443,7 @@ const activePage = document.body.dataset.page;
 })();
 
 /* ==========================================================================
-   7. DASHBOARD CONTROLLER (index.html)
+   7. DASHBOARD CONTROLLER (index.html - SEPARATED RENT & E-BILL BOXES)
    ========================================================================== */
 function initDashboard() {
   const gridEl = document.getElementById("roomsGrid");
@@ -461,23 +461,42 @@ function initDashboard() {
   });
 
   function updateKPIs(list) {
-    let pendingAmount = 0;
-    let collectedAmount = 0;
-    let dueRoomsCount = 0;
+    let rentPending = 0;
+    let rentCollected = 0;
+    let rentDueRooms = 0;
+
+    let billPending = 0;
+    let billCollected = 0;
+    let billDueRooms = 0;
+
+    let anyDueRoomsCount = 0;
 
     list.forEach((tenant) => {
       const bill = computeBilling(tenant);
-      pendingAmount += bill.totalPendingAmount;
-      collectedAmount += bill.totalCollectedAmount;
-      if (bill.hasAnyDueNow) {
-        dueRoomsCount++;
-      }
+
+      // Separate Rent Totals
+      rentPending += bill.dueRentAmount;
+      rentCollected += bill.collectedRentAmount;
+      if (bill.isRentDueNow) rentDueRooms++;
+
+      // Separate Manual E-Bill Totals
+      billPending += bill.dueBillAmount;
+      billCollected += bill.collectedBillAmount;
+      if (bill.isBillDueNow) billDueRooms++;
+
+      if (bill.hasAnyDueNow) anyDueRoomsCount++;
     });
 
     document.getElementById("kpiTotalRooms").textContent = list.length;
-    document.getElementById("kpiRoomStatus").textContent = `${dueRoomsCount} Due Now • ${list.length - dueRoomsCount} On Track`;
-    document.getElementById("kpiPendingAmount").textContent = `₹${pendingAmount.toLocaleString("en-IN")}`;
-    document.getElementById("kpiCollectedAmount").textContent = `₹${collectedAmount.toLocaleString("en-IN")}`;
+    document.getElementById("kpiRoomStatus").textContent = `${anyDueRoomsCount} Due Now • ${list.length - anyDueRoomsCount} On Track`;
+
+    document.getElementById("kpiRentPending").textContent = `₹${rentPending.toLocaleString("en-IN")}`;
+    document.getElementById("kpiRentPendingSub").textContent = `${rentDueRooms} Room${rentDueRooms === 1 ? "" : "s"} Rent Due`;
+    document.getElementById("kpiRentCollected").textContent = `₹${rentCollected.toLocaleString("en-IN")}`;
+
+    document.getElementById("kpiBillPending").textContent = `₹${billPending.toLocaleString("en-IN")}`;
+    document.getElementById("kpiBillPendingSub").textContent = `${billDueRooms} E-Bill${billDueRooms === 1 ? "" : "s"} Due`;
+    document.getElementById("kpiBillCollected").textContent = `₹${billCollected.toLocaleString("en-IN")}`;
   }
 
   function renderCards() {
@@ -505,7 +524,6 @@ function initDashboard() {
       .map((t, index) => {
         const {
           electricityCost,
-          totalPayable,
           rentPaid,
           billPaid,
           isRentDueNow,
@@ -517,11 +535,11 @@ function initDashboard() {
 
         const topBadgeText = allSettled ? "All Paid" : hasAnyDueNow ? "Due Now" : "On Track";
         const rentStatusLabel = rentPaid ? "Rent: Paid" : isRentDueNow ? "Rent: Due" : `Rent: Starts ${formatShortDate(cycle.cycleStartDate)}`;
-        const billStatusLabel = !cycle.isBillDueDateReached ? "E-Bill: Manual (Running)" : billPaid ? "E-Bill: Paid" : "E-Bill: Due";
+        const billStatusLabel = billPaid ? "E-Bill: Paid" : electricityCost > 0 ? "E-Bill: Due" : "E-Bill: ₹0";
 
         return `
-        <a href="tenant-detail.html?id=${encodeURIComponent(t.id)}" class="tenant-card" style="animation-delay:${index * 0.04}s">
-          <div>
+        <div class="tenant-card" style="animation-delay:${index * 0.04}s">
+          <a href="tenant-detail.html?id=${encodeURIComponent(t.id)}" style="text-decoration:none;color:inherit;display:block;">
             <div class="card-header">
               <div>
                 <span class="room-tag">Room ${t.roomNo}</span>
@@ -537,29 +555,27 @@ function initDashboard() {
               <span class="badge ${rentPaid ? "badge-paid" : isRentDueNow ? "badge-pending" : "badge-alert"}">
                 ${rentStatusLabel}
               </span>
-              <span class="badge ${!cycle.isBillDueDateReached ? "badge-alert" : billPaid ? "badge-paid" : "badge-pending"}">
+              <span class="badge ${billPaid ? "badge-paid" : isBillDueNow ? "badge-pending" : "badge-alert"}">
                 ${billStatusLabel}
               </span>
             </div>
+          </a>
 
-            ${cycle.statusBadge ? `<span class="badge ${hasAnyDueNow ? "badge-pending" : "badge-alert"}">${cycle.statusBadge}</span>` : ""}
-          </div>
+          <!-- Separate Rent Box & Separate Manual E-Bill Box inside Card -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
+            <div style="padding:10px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid var(--border);">
+              <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;">Room Rent</div>
+              <div style="font-size:1rem;font-weight:700;margin-top:2px;">₹${t.rent}</div>
+              <a href="add-tenant.html?edit-rent=${encodeURIComponent(t.id)}" style="font-size:0.72rem;color:var(--accent);display:inline-block;margin-top:4px;">Edit Rent →</a>
+            </div>
 
-          <div class="metrics-strip">
-            <div class="metric-item">
-              <span>Base Rent</span>
-              <strong>₹${t.rent}</strong>
-            </div>
-            <div class="metric-item">
-              <span>Manual E-Bill</span>
-              <strong>${cycle.isBillDueDateReached ? `₹${electricityCost}` : "Pending Month End"}</strong>
-            </div>
-            <div class="metric-item">
-              <span>Total Bill</span>
-              <strong style="color:var(--accent)">₹${totalPayable}</strong>
+            <div style="padding:10px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid var(--border);">
+              <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;">Manual E-Bill</div>
+              <div style="font-size:1rem;font-weight:700;color:var(--warning, #f59e0b);margin-top:2px;">₹${electricityCost}</div>
+              <a href="add-tenant.html?edit-bill=${encodeURIComponent(t.id)}" style="font-size:0.72rem;color:var(--accent);display:inline-block;margin-top:4px;">Edit E-Bill →</a>
             </div>
           </div>
-        </a>`;
+        </div>`;
       })
       .join("");
   }
@@ -574,7 +590,6 @@ function initDashboard() {
     });
   });
 }
-
 /* ==========================================================================
    7B. DEDICATED RENT SECTION CONTROLLER (rent.html)
    ========================================================================== */
