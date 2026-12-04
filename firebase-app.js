@@ -1192,11 +1192,11 @@ function initTenantDetail() {
           </div>
           <div class="metric-item">
             <span>Latest Reading</span>
-            <strong>${t.latestReading}</strong>
+            <strong>${t.latestReading !== null && t.latestReading !== "" ? t.latestReading : "Pending"}</strong>
           </div>
           <div class="metric-item">
             <span>Consumed</span>
-            <strong>${units} Units</strong>
+            <strong>${t.latestReading !== null && t.latestReading !== "" ? `${units} Units` : "0 Units"}</strong>
           </div>
         </div>
 
@@ -1321,7 +1321,6 @@ function initTenantDetail() {
       const totalPayable = baseRent + electricityCost;
       const { rentPaid, billPaid } = getPaymentFlags(current);
 
-      // CRITICAL FIX: Archive under cycleEndDate's month/date (e.g., Dec 22) instead of archive execution timestamp
       const archiveDateObj = parseIsoDate(activeCycle.cycleEndDate) || new Date();
       const archivedAtTimestamp = archiveDateObj.getTime();
 
@@ -1348,13 +1347,12 @@ function initTenantDetail() {
 
       await push(ref(db, "jodRent/history"), historyEntry);
       
-      // FIX: Naye cycle ke liye lastReading = newLatestReading (pichli ending reading),
-      // aur latestReading ko bhi wahi set karenge taaki naye mahine ka usage track ho sake.
+      // Purani lastReading ko preserve rakha hai aur nayi entered reading ko latestReading me set kiya hai
       await update(ref(db, `jodRent/tenants/${id}`), {
         cycleStartDate: nextStartIso,
         cycleEndDate: nextEndIso,
         cycleDate: nextStartDt.getDate(),
-        lastReading: newLatestReading,
+        lastReading: last,
         latestReading: newLatestReading,
         rentPaid: false,
         billPaid: false,
@@ -1362,7 +1360,7 @@ function initTenantDetail() {
       });
 
       await showAlertModal(
-        `Generated E-Bill for ${units} Units (₹${electricityCost}). Archived ${activeCycle.rangeLabel} under ${formatShortDate(activeCycle.cycleEndDate)} to History. New cycle: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`,
+        `Generated E-Bill for ${units} Units (₹${electricityCost}). Archived ${activeCycle.rangeLabel} to History. New cycle: ${formatShortDate(nextStartIso)} → ${formatShortDate(nextEndIso)}.`,
         "Cycle Archived & Bill Generated",
         "success"
       );
