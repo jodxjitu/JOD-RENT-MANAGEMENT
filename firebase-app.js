@@ -226,7 +226,7 @@ function ensureSidebarDOM() {
 
       <div class="sidebar-footer">
         <span>JOD RENT MANAGEMENT</span>
-        <span>v1.9.1</span>
+        <span>v1.9.2</span>
       </div>
     </aside>
   `;
@@ -254,7 +254,7 @@ function ensureSidebarDOM() {
 }
 
 /* ==========================================================================
-   4. DATE CYCLE & BILLING ENGINE
+   4. DATE CYCLE & BILLING ENGINE (POSTPAID E-BILL AT END DATE)
    ========================================================================== */
 function toIsoDate(dateObj) {
   const y = dateObj.getFullYear();
@@ -324,7 +324,7 @@ function getTenantCycleInfo(tenant) {
   } else if (isBillDueDateReached) {
     statusBadge =
       daysToEnd === 0
-        ? `Month Completed Today • E-Bill Generated (${formatShortDate(endIso)})`
+        ? `Month Completed Today • E-Bill Due (${formatShortDate(endIso)})`
         : `Month Completed • E-Bill Due`;
   } else {
     statusBadge = `Active Cycle • E-Bill Generates on ${formatShortDate(endIso)}`;
@@ -361,6 +361,7 @@ function computeBilling(tenant) {
   const { rentPaid, billPaid } = getPaymentFlags(tenant);
 
   const isRentDueNow = cycle.isRentDueDateReached && !rentPaid;
+  // Electricity cost is calculated and due ONLY when cycleEndDate (month completion) is reached
   const electricityCost = cycle.isBillDueDateReached ? units * unitRate : 0;
   const isBillDueNow = cycle.isBillDueDateReached && !billPaid && electricityCost > 0;
   
@@ -1320,6 +1321,7 @@ function initTenantDetail() {
       const totalPayable = baseRent + electricityCost;
       const { rentPaid, billPaid } = getPaymentFlags(current);
 
+      // CRITICAL FIX: Archive under cycleEndDate's month/date (e.g., Dec 22) instead of archive execution timestamp
       const archiveDateObj = parseIsoDate(activeCycle.cycleEndDate) || new Date();
       const archivedAtTimestamp = archiveDateObj.getTime();
 
@@ -1346,6 +1348,8 @@ function initTenantDetail() {
 
       await push(ref(db, "jodRent/history"), historyEntry);
       
+      // FIX: Naye cycle ke liye lastReading = newLatestReading (pichli ending reading),
+      // aur latestReading ko bhi wahi set karenge taaki naye mahine ka usage track ho sake.
       await update(ref(db, `jodRent/tenants/${id}`), {
         cycleStartDate: nextStartIso,
         cycleEndDate: nextEndIso,
@@ -1640,7 +1644,7 @@ function initCalendar() {
           </div>
           <div class="metrics-strip">
             <div class="metric-item"><span>Rent</span><strong>₹${bill.baseRent}</strong></div>
-            <div class="metric-item"><span>E-Bill</span><strong>${cycle.isBillDueDateReached ? `₹${bill.electricityCost}` : "Pending End"}</strong></div>
+            <div class="metric-item"><span>E-Bill</span><strong>${cycle.isBillDueDateReached ? `₹${electricityCost}` : "Pending End"}</strong></div>
             <div class="metric-item"><span>Total</span><strong style="color:var(--accent)">₹${bill.totalPayable}</strong></div>
           </div>
         </a>`;
